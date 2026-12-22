@@ -12,6 +12,26 @@ Vision/Navigation wrapper는 처음에는 fail-closed이며 실제 알고리즘 
 | 통합 | rc_control, rc_interfaces, rc_bringup, docs/tests | 각 파트 계약 | FSM/permit/단일 안전 경로 | stale/stop/lease/mode, fake/실기능 |
 | 경고음 | turtlebot4_beep | 승인된 로봇 namespace 및 상태 | audio | namespace 확인, stop 경로 비간섭 |
 
+## 단위 모듈 구현 규칙 (필수)
+
+- **단일 책임**: 외부 웹캠 검출·교정, OAK-D 재탐지·거리 측정, 접근점 계산·Nav2 설정, 추종 제어, 미션 관제는 각 담당 모듈에 둔다. 하나의 큰 `main.py`/노드에 모든 기능을 넣지 않는다.
+- **Core / ROS 어댑터 분리**: 기존 알고리즘은 가급적 ROS에 의존하지 않는 함수/클래스로 유지한다. Node는 센서 변환, 메시지 조립/검증, pub/sub, Service/Action 콜백만 담당한다. ROS를 켜지 않고 핵심 계산을 테스트할 수 있어야 한다.
+- **현재 패키지 경계 유지**: `rc_vision`은 webcam/oakd 별도 실행점, `rc_navigation`은 navigation/follower 별도 실행점을 사용한다. 공유 helper가 필요한 경우 합의된 함수 계약으로 분리한다. 다른 담당자의 구현 직접 import 금지 및 공유 파일 수정 범위 사전 합의.
+- **새 코드 배치 예시(제안)**: OAK-D 측정 로직이 커지면 `rc_vision/oakd_measurement.py`, 추종 계산 로직이 커지면 `rc_navigation/follow_controller.py` 같은 별도 내부 모듈을 추가하고 담당 Node에서 호출한다. 해당 예시 파일은 현재 제공되지 않으며 이름·세부 설계는 담당자가 정한다.
+- **실행 및 설정**: 각 ROS 노드는 독립 실행 가능한 console_scripts와 필요한 YAML/ROS parameters를 갖는다. 모든 기능을 실행하는 shell/launch에 알고리즘을 넣지 않는다. `rc_bringup`은 검증된 노드·환경·remap 조합을 담당한다.
+- **통신 경계**: 노드 간 데이터·명령은 `rc_interfaces` 및 계약된 표준 메시지를 사용한다. 관제가 Action 생명주기와 이동 허가를 관리한다. 추종/Nav2는 전용 후보 속도만 출력하며 비전은 속도 출력 금지.
+
+### 기능별 검증 절차
+
+| 검증 단계 | 담당자 작업 | 제출 근거 |
+|---|---|---|
+| Core 단위 | 정상 입력·경계값·무효 데이터·실패 조건을 독립 검증 | 담당 모듈별 단위 테스트 및 결과 |
+| ROS 노드 단독 | LOCALHOST와 격리 namespace에서 mock 입력/응답을 사용 | 실행 명령, 실제 입력/출력 및 오류 로그 |
+| 계약 | Topic/Service/Action 타입·QoS·frame·stamp·단위 비교 | 인터페이스 검사와 ROS 통신 시험 결과 |
+| 통합 PR | 승인된 기준 SHA에서 담당 파일만 수정, 한 기능씩 통합 | Handoff, 변경 파일, PASS/FAIL/SKIP |
+
+현재 `tests/test_fsm.py`와 `tests/test_contracts.py`는 공통 FSM·validator 및 접근 후보 기하, 계약을 검사한다. 실제 검출·교정·추종 알고리즘 단위 테스트와 실기능 검증은 팀원 구현 시 추가해야 한다. 테스트 파일은 기능별로 구분한다(예: `test_webcam.py`, `test_oakd.py`, `test_navigation.py`, `test_follower.py`; 예시이며 현재 존재하지 않음). Fake/무동작 템플릿 또는 ROS mock 성공은 실제 기능 성공으로 기록하지 않는다.
+
 ## 외부 비전
 detector.detect(image) 예시는 기존 함수에 연결할 내부 슬롯이다. image는 구현자가 선택한 영상 표현;
 ROS sensor_msgs/Image를 OpenCV BGR로 변환했다면 encoding과 변환 방법을 전달 문서에 명시한다.
