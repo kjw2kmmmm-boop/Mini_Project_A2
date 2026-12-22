@@ -1,5 +1,7 @@
 # Mini_Project_A2: TurtleBot4 RC Car Detection & Tracking
 
+![Mission Flowchart](./docs/flowchart.png)
+
 ![ROS2](https://img.shields.io/badge/ROS2-Humble-blue) ![Python](https://img.shields.io/badge/Python-3.10-yellow) ![YOLOv8](https://img.shields.io/badge/YOLO-Ultralytics-green) ![TurtleBot4](https://img.shields.io/badge/Robot-TurtleBot4-orange)
 
 두산 로키(Doosan Rokey) 부트캠프 미니 프로젝트 저장소입니다.
