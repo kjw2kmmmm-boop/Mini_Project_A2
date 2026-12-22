@@ -1,0 +1,14 @@
+string mission_id
+float32 target_distance_m
+---
+bool success
+string error_code
+string message
+bool final_distance_valid
+float32 final_distance_m
+---
+bool target_detected
+bool distance_valid
+float32 current_distance_m
+float32 bearing_rad
+string tracking_state

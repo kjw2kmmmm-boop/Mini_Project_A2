@@ -1,0 +1,15 @@
+# Development draft values. Not loaded by fake launch; no real motion enabled.
+mission:
+  target_distance_m: 0.50
+  approach_offset_m: 0.80
+  min_confidence: 0.60
+  detection_confirm_frames: 3
+  target_timeout_s: 0.50
+  reacquire_timeout_s: 15.0
+  permit_timeout_s: 0.30
+  cmd_vel_timeout_s: 0.30
+  goal_hold_s: 0.50
+  follow_max_linear_vel: 0.10
+  observation_rate_hz: 10.0
+  permit_rate_hz: 10.0
+  real_motion_enabled: false

@@ -1,0 +1,5 @@
+# Optional vision dependencies: agree versions after selecting the model.
+# Install in a separately managed venv; ROS packages use rosdep/apt.
+# ultralytics
+# opencv-python
+# numpy

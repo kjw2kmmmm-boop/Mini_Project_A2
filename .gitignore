@@ -16,3 +16,17 @@ Thumbs.db
 
 # 대용량 YOLO 가중치 파일을 Git에서 제외하려면 아래 주석 해제
 # *.pt
+# Local environment, secrets, generated data
+.env
+.env.*
+!.env.example
+.venv/
+venv/
+*.db3
+*.mcap
+*.pt
+*.onnx
+*.engine
+datasets/
+runs/
+.pytest_cache/

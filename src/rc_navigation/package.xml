@@ -3,13 +3,16 @@
 <package format="3">
   <name>rc_navigation</name>
   <version>0.0.1</version>
-  <description>Navigation, FSM, and RC car following package for TurtleBot4</description>
+  <description>Navigation and RC car following package for TurtleBot4</description>
   <maintainer email="todo@todo.com">rokey_a2</maintainer>
   <license>MIT</license>
   <depend>rclpy</depend>
   <depend>std_msgs</depend>
   <depend>sensor_msgs</depend>
   <depend>geometry_msgs</depend>
+  <depend>rc_interfaces</depend>
+  <depend>nav2_msgs</depend>
+  <depend>tf2_ros</depend>
   <export>
     <build_type>ament_python</build_type>
   </export>

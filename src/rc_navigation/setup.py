@@ -11,6 +11,7 @@ setup(
     data_files=[
         ('share/ament_index/resource_index/packages', ['resource/' + package_name]),
         ('share/' + package_name, ['package.xml']),
+        (os.path.join('share', package_name, 'maps'), glob('maps/*.yaml') + glob('maps/*.pgm') + glob('maps/*.png')),
         (os.path.join('share', package_name, 'launch'), glob('launch/*.launch.py')),
         (os.path.join('share', package_name, 'config'), glob('config/*')),
     ],
@@ -18,10 +19,12 @@ setup(
     zip_safe=True,
     maintainer='rokey_a2',
     maintainer_email='todo@todo.com',
-    description='Navigation, FSM, and RC car following package for TurtleBot4',
+    description='Navigation and RC car following package for TurtleBot4',
     license='MIT',
     entry_points={
         'console_scripts': [
+            'navigation_node = rc_navigation.navigation_node:main',
+            'follower_node = rc_navigation.follower_node:main',
         ],
     },
 )

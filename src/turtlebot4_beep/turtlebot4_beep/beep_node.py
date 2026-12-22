@@ -8,8 +8,9 @@ class BeepNode(Node):
     def __init__(self):
         super().__init__('beep_node')
 
-        # TODO: 본인의 로봇 번호에 맞게 네임스페이스(robot<n>)를 수정하세요.
-        topic_name = '/robot2/cmd_audio'
+        # 기존 기본값 유지; 실물 로봇의 네임스페이스에 맞게 파라미터 지정.
+        self.declare_parameter('audio_topic', '/robot2/cmd_audio')
+        topic_name = self.get_parameter('audio_topic').value
         self.publisher_ = self.create_publisher(AudioNoteVector, topic_name, 10)
 
         # 1.2초 길이의 소리가 끊기지 않도록 2.0초(0.5Hz) 주기로 타이머 설정

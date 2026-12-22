@@ -1,0 +1,9 @@
+std_msgs/Header header
+string mission_id
+string state
+string requested_mode
+string control_mode
+bool target_detected
+bool motion_allowed
+string error_code
+string message

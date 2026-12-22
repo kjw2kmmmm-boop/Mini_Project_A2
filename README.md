@@ -2,67 +2,95 @@
 
 ![Mission Flowchart](./docs/flowchart.png)
 
-![ROS2](https://img.shields.io/badge/ROS2-Jazzy-blue) ![Python](https://img.shields.io/badge/Python-3.12-yellow) ![YOLOv8](https://img.shields.io/badge/YOLO-Ultralytics-green) ![TurtleBot4](https://img.shields.io/badge/Robot-TurtleBot4-orange)
+ROKEY 협동4 미니 프로젝트. 외부 웹캠 탐지 -> Nav2 접근 및 장애물 회피 ->
+OAK-D 재탐지 -> 추종 -> 목표 거리 정지.
 
-두산 로키(Doosan Rokey) 부트캠프 미니 프로젝트 저장소입니다.
-외부 웹캠으로 사각지대의 RC Car를 탐지하여 출발하고, Nav2 장애물 회피 주행 후 자체 카메라(OAK-D)로 RC Car를 재탐지하여 접근 및 추종합니다.
+**AI 팀 통합 표준 v0.2 초안**: 통신 계약, ROS fail-closed 템플릿, 격리 Fake FSM 및 검사.
+실제 비전/교정/Nav2 client/추종/속도 gate는 팀 기능 구현 및 검증 필요.
+실물과 sim 모드 실행은 의도적으로 비활성. Fake는 속도나 실제 장비 명령을 발행하지 않는다.
 
----
+## AI를 이용한 기능 통합
+1. 팀원별 [기능 전달 양식](docs/HANDOFF_TEMPLATE.md)을 작성하고 소스 ref/SHA 확정.
+2. [AGENTS.md](AGENTS.md), [통합 가이드](docs/INTEGRATION_GUIDE.md),
+   [인터페이스](docs/INTERFACES.md), [개발 가이드](docs/DEVELOPMENT.md) 순서로 확인.
+3. 합의된 기준 ref/SHA에서 integrate/<part>-<sha> 생성; 기존 알고리즘 보존 및 ROS 어댑터 적용.
+4. 정적 검사/단독 테스트/실제 ROS 통신 시험 후 변경·미검증 자료를 PR로 검토한다.
+5. 통합 담당자가 승인하기 전 공통 계약 변경 및 main 병합 금지.
 
-## 1. System Architecture & Flow
-
-```mermaid
-flowchart TD
-    subgraph External [1. 외부 감시 영역]
-        W[외부 웹캠] -->|사각지대 RC Car 탐지| W_NODE(webcam_yolo_node)
-    end
-
-    subgraph Control [2. 메인 제어 및 자율주행]
-        W_NODE -->|/rc_car/global_goal| FSM{mission_fsm_node}
-        FSM -->|목표 좌표 전송| NAV2[Nav2 자율주행 & 장애물 회피]
-    end
-
-    subgraph Robot [3. TurtleBot4 로컬 인식 및 추종]
-        NAV2 -->|목표 부근 도달 / 시야 확보| OAK[OAK-D 자체 카메라]
-        OAK -->|RC Car 재탐지| R_NODE(oakd_yolo_node)
-        R_NODE -->|/rc_car/local_target| FOLLOW[follower_node]
-        FOLLOW -->|/cmd_vel 접근 및 추종| BASE((TurtleBot4 구동))
-    end
-```
-
----
-
-## 2. Repository Structure
-
+## Repository Structure
 ```text
-Mini_Project_A2/                  # ROS 2 Workspace Root
+Mini_Project_A2/                 # ROS 2 workspace root
+├── AGENTS.md                    # AI 작업 규칙
 ├── README.md
-├── .gitignore
+├── CONTRIBUTING.md
+├── docs/                        # 계약, 시나리오, 개발/통합/인계
+├── .github/                     # PR 및 CI
+├── scripts/                     # 정적/환경 검사
+├── tests/                       # offline, ROS smoke
 └── src/
-    ├── rc_vision/                # [비전 패키지] YOLO 기반 객체 탐지
-    │   ├── config/               # 카메라 캘리브레이션 및 YOLO 파라미터 (.yaml)
-    │   ├── launch/               # 비전 노드 통합 실행 (.launch.py)
-    │   ├── weights/              # 학습된 YOLO 가중치 파일 (best.pt)
-    │   ├── rc_vision/            # 파이썬 노드 소스 코드 (웹캠 / OAK-D 탐지)
-    │   ├── package.xml
-    │   └── setup.py
-    │
-    └── rc_navigation/            # [주행 패키지] 자율주행 및 추종 제어
-        ├── config/               # Nav2 및 제어 파라미터 (.yaml)
-        ├── launch/               # 전체 미션 브링업 실행 (.launch.py)
-        ├── maps/                 # SLAM 작성 맵 파일 (.yaml, .pgm)
-        ├── rc_navigation/        # 파이썬 노드 소스 코드 (FSM 상태제어 / 추종)
-        ├── package.xml
-        └── setup.py
+    ├── rc_interfaces/           # msg/srv/action
+    ├── rc_control/              # FSM, gate scaffold
+    ├── rc_vision/               # webcam and OAK-D
+    ├── rc_navigation/           # approach planner and following
+    ├── rc_bringup/               # launch and config
+    └── turtlebot4_beep/          # optional existing audio
 ```
 
----
-
-## 3. Quick Start (Ubuntu ROS 2)
-
+## Quick Start (Ubuntu 24.04 / ROS 2 Jazzy)
 ```bash
-git clone https://github.com/kjw2kmmmm-boop/Mini_Project_A2.git
-cd Mini_Project_A2
+source /opt/ros/jazzy/setup.bash
+# Optional installed simulator underlay:
+# source ~/tb4_sim_ws/install/setup.bash
+rosdep install --from-paths src --ignore-src -r -y
 colcon build --symlink-install
-source install/setup.bash
+source install/local_setup.bash
 ```
+Optional beep requires existing Create3/TurtleBot4 deps; core-only build:
+```bash
+colcon build --symlink-install --packages-up-to rc_control rc_vision rc_navigation rc_bringup
+source install/local_setup.bash
+```
+
+## Isolated fake run (no motion)
+Terminal A:
+```bash
+export ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
+ros2 launch rc_bringup system.launch.py mode:=fake scenario:=normal
+```
+Terminal B (same environment and sourced workspace):
+```bash
+ros2 service call /rc_car/fake/start std_srvs/srv/Trigger '{}'
+ros2 topic echo /rc_car/fake/status
+```
+Use another terminal to STOP/reset:
+```bash
+ros2 service call /rc_car/fake/stop std_srvs/srv/Trigger '{}'
+ros2 service call /rc_car/fake/reset std_srvs/srv/Trigger '{}'
+```
+Scenarios: normal, target_loss, nav_failure, persistent_loss.
+Fake publishes motion_allowed=false, control_mode=STOP and requested_mode for diagnosis only.
+mode:=sim and mode:=real intentionally fail until approved and implemented.
+
+## 검증
+```bash
+python3 scripts/check_interfaces.py
+python3 -m unittest discover -s tests -v
+python3 -m compileall -q src
+# In sourced ROS Jazzy only:
+ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST python3 tests/ros_contract_smoke.py
+```
+Fake and ROS smoke never drive hardware. Real functionality and safety testing require separate evidence.
+Template executable guides are in DEVELOPMENT.md; they remain isolated and invalid/reject by default.
+
+## Documents
+- [AI Rules](AGENTS.md)
+- [Scenario](docs/SCENARIO.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [Interfaces](docs/INTERFACES.md) / [Machine-readable contract](docs/contracts.json)
+- [Development](docs/DEVELOPMENT.md)
+- [Integration Guide](docs/INTEGRATION_GUIDE.md)
+- [Handoff Template](docs/HANDOFF_TEMPLATE.md)
+- [Environment](docs/ENVIRONMENT.md)
+- [Test plan](docs/TEST_PLAN.md)
+- [Contribution rules](CONTRIBUTING.md)
+- [Contract change history](docs/CHANGELOG.md)

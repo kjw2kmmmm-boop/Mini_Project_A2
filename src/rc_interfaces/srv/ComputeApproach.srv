@@ -1,0 +1,9 @@
+string mission_id
+rc_interfaces/TargetMap target
+geometry_msgs/PoseStamped robot_pose
+float32 approach_offset_m
+---
+bool success
+geometry_msgs/PoseStamped approach_pose
+string error_code
+string message

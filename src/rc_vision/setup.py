@@ -22,6 +22,8 @@ setup(
     license='MIT',
     entry_points={
         'console_scripts': [
+            'webcam_node = rc_vision.webcam_node:main',
+            'oakd_node = rc_vision.oakd_node:main',
         ],
     },
 )
