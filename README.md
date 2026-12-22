@@ -2,7 +2,7 @@
 
 ![Mission Flowchart](./docs/flowchart.png)
 
-![ROS2](https://img.shields.io/badge/ROS2-Humble-blue) ![Python](https://img.shields.io/badge/Python-3.10-yellow) ![YOLOv8](https://img.shields.io/badge/YOLO-Ultralytics-green) ![TurtleBot4](https://img.shields.io/badge/Robot-TurtleBot4-orange)
+![ROS2](https://img.shields.io/badge/ROS2-Jazzy-blue) ![Python](https://img.shields.io/badge/Python-3.12-yellow) ![YOLOv8](https://img.shields.io/badge/YOLO-Ultralytics-green) ![TurtleBot4](https://img.shields.io/badge/Robot-TurtleBot4-orange)
 
 두산 로키(Doosan Rokey) 부트캠프 미니 프로젝트 저장소입니다.
 외부 웹캠으로 사각지대의 RC Car를 탐지하여 출발하고, Nav2 장애물 회피 주행 후 자체 카메라(OAK-D)로 RC Car를 재탐지하여 접근 및 추종합니다.
@@ -61,7 +61,7 @@ Mini_Project_A2/                  # ROS 2 Workspace Root
 ## 3. Quick Start (Ubuntu ROS 2)
 
 ```bash
-git clone [https://github.com/kjw2kmmmm-boop/Mini_Project_A2.git](https://github.com/kjw2kmmmm-boop/Mini_Project_A2.git)
+git clone https://github.com/kjw2kmmmm-boop/Mini_Project_A2.git
 cd Mini_Project_A2
 colcon build --symlink-install
 source install/setup.bash
