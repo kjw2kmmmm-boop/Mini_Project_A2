@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1030" viewBox="0 0 1600 1030" font-family="Noto Sans CJK KR, Malgun Gothic, Apple SD Gothic Neo, Arial, sans-serif" role="img">
-<title>Mini Project — 시스템 아키텍처</title><desc>PC 중심형 v0.3  |  외부 인식 → 1차 접근 → 정지 후 RGB-D 재인식 → 정밀 접근</desc>
+<title>Mini Project — 시스템 아키텍처</title><desc>PC 중심형 · Phase 1 / 계약 v0.3 | 외부 인식 → 1차 접근 → 정지 후 RGB-D 재인식 → 정밀 접근</desc>
 <defs><marker id="b" viewBox="0 0 12 10" markerWidth="10" markerHeight="9" refX="10" refY="5" orient="auto-start-reverse"><path d="M0 0 L11 5 L0 10 Z" fill="#2969b0"/></marker><marker id="g" viewBox="0 0 12 10" markerWidth="10" markerHeight="9" refX="10" refY="5" orient="auto-start-reverse"><path d="M0 0 L11 5 L0 10 Z" fill="#087f72"/></marker><marker id="p" viewBox="0 0 12 10" markerWidth="10" markerHeight="9" refX="10" refY="5" orient="auto-start-reverse"><path d="M0 0 L11 5 L0 10 Z" fill="#7255ac"/></marker><marker id="o" viewBox="0 0 12 10" markerWidth="10" markerHeight="9" refX="10" refY="5" orient="auto-start-reverse"><path d="M0 0 L11 5 L0 10 Z" fill="#b65c1b"/></marker><marker id="m" viewBox="0 0 12 10" markerWidth="10" markerHeight="9" refX="10" refY="5" orient="auto-start-reverse"><path d="M0 0 L11 5 L0 10 Z" fill="#506a80"/></marker></defs>
 <rect x="0" y="0" width="1600" height="1030" rx="16" fill="#fff" stroke="none" stroke-width="0"/>
 <text x="48" y="50" font-size="33" font-weight="700" text-anchor="start" fill="#132a45">Mini Project — 시스템 아키텍처</text>
-<text x="48" y="82" font-size="18" font-weight="400" text-anchor="start" fill="#506a80">PC 중심형 v0.3  |  외부 인식 → 1차 접근 → 정지 후 RGB-D 재인식 → 정밀 접근</text>
+<text x="48" y="82" font-size="18" font-weight="400" text-anchor="start" fill="#506a80">PC 중심형 · Phase 1 / 계약 v0.3 | 외부 인식 → 1차 접근 → 정지 후 RGB-D 재인식 → 정밀 접근</text>
 <rect x="40" y="115" width="1520" height="520" rx="17" fill="#f8fbff" stroke="#2969b0" stroke-width="2"/>
 <text x="62" y="150" font-size="25" font-weight="700" text-anchor="start" fill="#2969b0">USER PC · Ubuntu 24.04 / ROS 2 Jazzy</text>
 <rect x="65" y="177" width="340" height="113" rx="13" fill="#f0f4f8" stroke="#506a80" stroke-width="1.8"/>
@@ -78,5 +78,5 @@
 <text x="630" y="691" font-size="17" font-weight="400" text-anchor="start" fill="#506a80">ROS 2 / DDS · Wi-Fi</text>
 <path d="M 1370 635 L 1370 687 L 1370 710" fill="none" stroke="#b65c1b" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#o)"/>
 <text x="1350" y="665" font-size="17" font-weight="700" text-anchor="end" fill="#b65c1b">단일 cmd_vel</text>
-<text x="48" y="1005" font-size="15" font-weight="400" text-anchor="start" fill="#506a80">목표 설계도 · 실제 모델/교정, Nav2 연동, 안전 gate 및 real/sim 구동은 아직 통합 검증 전</text>
+<text x="48" y="1005" font-size="15" font-weight="400" text-anchor="start" fill="#506a80">목표 설계도 · 외부 웹캠 가중치 제공, 실제 추론/교정/Nav2/안전 gate는 미연동 · Monitor/도킹 준비 연동 예정</text>
 </svg>

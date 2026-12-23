@@ -1,7 +1,0 @@
-rc_vision_node:
-  ros__parameters:
-    model_name: "yolo8n_best.pt"
-    conf_threshold: 0.8
-    camera_id: 2
-    imgsz: 640
-    device: 0

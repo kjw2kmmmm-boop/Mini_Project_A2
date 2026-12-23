@@ -2,7 +2,8 @@
 import os
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, OpaqueFunction
-from launch.substitutions import LaunchConfiguration
+from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
+from launch_ros.substitutions import FindPackageShare
 from launch_ros.actions import Node
 
 def launch_isolated(context):
@@ -17,9 +18,15 @@ def launch_isolated(context):
     # No synthetic FSM mixed with perception/service adapters.
     return [
         Node(package='rc_vision', executable='webcam_node', output='screen',
-             parameters=[{'image_topic': '/rc_car/fake/test/webcam_rgb'}]),
+             parameters=[
+                 PathJoinSubstitution([FindPackageShare('rc_vision'), 'config', 'webcam_params.yaml']),
+                 {'image_topic': '/rc_car/fake/test/webcam_rgb'},
+             ]),
         Node(package='rc_vision', executable='oakd_node', output='screen',
-             parameters=[{'image_topic': '/rc_car/fake/test/oakd_rgb'}]),
+             parameters=[
+                 PathJoinSubstitution([FindPackageShare('rc_vision'), 'config', 'oakd_params.yaml']),
+                 {'image_topic': '/rc_car/fake/test/oakd_rgb'},
+             ]),
         Node(package='rc_navigation', executable='navigation_node', output='screen'),
     ]
 

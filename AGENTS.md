@@ -6,13 +6,14 @@
 README.md, CONTRIBUTING.md, docs/SCENARIO.md, docs/ARCHITECTURE.md,
 docs/INTERFACES.md, docs/contracts.json, docs/DEVELOPMENT.md,
 docs/INTEGRATION_GUIDE.md, docs/ENVIRONMENT.md, docs/TEST_PLAN.md,
-docs/HANDOFF_TEMPLATE.md, docs/CHANGELOG.md.
+docs/HANDOFF_TEMPLATE.md, docs/CHANGELOG.md, docs/ROADMAP.md.
 현재 IDL은 src/rc_interfaces의 .msg/.srv/.action이 기준이다.
 문서/JSON/IDL 사이 충돌 발견 시 작업을 멈추고 통합 담당자에게 보고한다.
 
 ## 현재 통합 기준
 - Mini_Project: v0.3 PC 중심 2단계 접근. 외부 및 OAK-D 비전, 관제, SLAM/AMCL/Nav2를 PC에 배치한다.
-- OAK-D 재인식은 정지 뒤 ObserveLocal, 이동은 같은 Nav2 Action의 순차 Goal; 동적 실시간 추종은 범위 밖.
+- OAK-D 재인식은 정지 뒤 ObserveLocal, 이동은 같은 Nav2 Action의 순차 Goal; 동적 실시간 추종은 Phase 2로 유보한다.
+- v0.4는 통합 기반 및 설정 정리이며 ROS 계약 v0.3 유지. Detection Alert/Monitor/Dock/Undock은 연동 계획과 담당자 인계 기준만 정의한다.
 
 ## 작업 범위
 - 기능 브랜치의 정확한 URL, ref, commit SHA, 통합 기준 commit SHA와 담당 영역을 확인한다.
@@ -26,7 +27,7 @@ docs/HANDOFF_TEMPLATE.md, docs/CHANGELOG.md.
   통합 담당자의 명시적 승인 없이 수정하지 않는다.
 - 팀원 작업에서 다른 파트의 코드를 덮어쓰거나 무단 cherry-pick/merge하지 않는다.
 - origin/main 직접 push, force push, 원격 브랜치 삭제 및 승인 없는 merge 금지.
-- 소스에 키, 비밀번호, 실제 IP, 캡처 이미지, 모델/데이터셋을 넣지 않는다.
+- 소스에 키, 비밀번호, 실제 IP, 캡처 이미지, 데이터셋을 넣지 않는다. 기존 외부 웹캠 모델 `src/rc_vision/weights/webcam/yolo8n_best.pt`만 보존/설치하고 추가 가중치는 통합 담당자 승인 전 커밋하지 않는다. 웹캠/OAK-D 설정과 모델을 혼용하지 않는다.
 
 ## 안전 및 데이터
 - 진짜 로봇 주행은 별도 현장 승인, 센서/TF/통신, 물리 정지 수단, watchdog과 제어권 검증 이후.

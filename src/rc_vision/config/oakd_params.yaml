@@ -1,0 +1,11 @@
+# OAK-D RGB-D is supplied by the TurtleBot4 driver and consumed on the PC.
+# Empty values are unconfigured; do not reuse the webcam model by assumption.
+oakd_template:
+  ros__parameters:
+    image_topic: ""
+    aligned_depth_topic: ""
+    camera_info_topic: ""
+    model_weights: ""
+    conf_threshold: -1.0  # Unapproved; not a usable inference threshold.
+    imgsz: 0  # Unapproved; not a usable inference size.
+    device: "cpu"

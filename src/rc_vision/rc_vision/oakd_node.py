@@ -12,7 +12,14 @@ from rc_interfaces.srv import ObserveLocal
 class OakdNode(Node):
     def __init__(self):
         super().__init__('oakd_template')
+        # Configuration placeholders; the team's RGB-D adapter will consume these.
         self.declare_parameter('image_topic', '')
+        self.declare_parameter('aligned_depth_topic', '')
+        self.declare_parameter('camera_info_topic', '')
+        self.declare_parameter('model_weights', '')
+        self.declare_parameter('conf_threshold', -1.0)
+        self.declare_parameter('imgsz', 0)
+        self.declare_parameter('device', 'cpu')
         topic = self.get_parameter('image_topic').value
         if not topic:
             raise ValueError('Set image_topic explicitly')

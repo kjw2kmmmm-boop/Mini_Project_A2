@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1540" height="760" viewBox="0 0 1540 760" font-family="Noto Sans CJK KR, Malgun Gothic, Apple SD Gothic Neo, Arial, sans-serif" role="img">
-<title>2단계 접근 · 미션 상태 흐름</title><desc>정지된 RC Car 기준 · 정지 확인 후에만 비전 재인식 · 두 번째 Goal은 조건부</desc>
+<title>2단계 접근 · 미션 상태 흐름</title><desc>Phase 1 · 정지된 RC Car · 정지 후 재인식 · 두 번째 Goal 조건부</desc>
 <defs><marker id="b" viewBox="0 0 12 10" markerWidth="10" markerHeight="9" refX="10" refY="5" orient="auto-start-reverse"><path d="M0 0 L11 5 L0 10 Z" fill="#2969b0"/></marker><marker id="g" viewBox="0 0 12 10" markerWidth="10" markerHeight="9" refX="10" refY="5" orient="auto-start-reverse"><path d="M0 0 L11 5 L0 10 Z" fill="#087f72"/></marker><marker id="p" viewBox="0 0 12 10" markerWidth="10" markerHeight="9" refX="10" refY="5" orient="auto-start-reverse"><path d="M0 0 L11 5 L0 10 Z" fill="#7255ac"/></marker><marker id="o" viewBox="0 0 12 10" markerWidth="10" markerHeight="9" refX="10" refY="5" orient="auto-start-reverse"><path d="M0 0 L11 5 L0 10 Z" fill="#b65c1b"/></marker><marker id="m" viewBox="0 0 12 10" markerWidth="10" markerHeight="9" refX="10" refY="5" orient="auto-start-reverse"><path d="M0 0 L11 5 L0 10 Z" fill="#506a80"/></marker></defs>
 <rect x="0" y="0" width="1540" height="760" rx="16" fill="#fff" stroke="none" stroke-width="0"/>
 <text x="48" y="50" font-size="33" font-weight="700" text-anchor="start" fill="#132a45">2단계 접근 · 미션 상태 흐름</text>
-<text x="48" y="82" font-size="18" font-weight="400" text-anchor="start" fill="#506a80">정지된 RC Car 기준 · 정지 확인 후에만 비전 재인식 · 두 번째 Goal은 조건부</text>
+<text x="48" y="82" font-size="18" font-weight="400" text-anchor="start" fill="#506a80">Phase 1 · 정지된 RC Car · 정지 후 재인식 · 두 번째 Goal 조건부</text>
 <rect x="45" y="115" width="335" height="111" rx="13" fill="#f0f4f8" stroke="#506a80" stroke-width="1.8"/>
 <text x="63" y="147" font-size="19" font-weight="700" text-anchor="start" fill="#506a80">CHECKING → READY</text>
 <text x="63" y="175" font-size="16" font-weight="400" text-anchor="start" fill="#263e55">연결 / 센서 / TF / 안전 / 정지</text>
@@ -67,6 +67,6 @@
 <path d="M 592 588 L 592 625 L 1340 625 L 1340 588" fill="none" stroke="#b65c1b" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#o)" stroke-dasharray="8 6"/>
 <text x="966" y="616" font-size="16" font-weight="600" text-anchor="middle" fill="#b65c1b">검증 실패 또는 모든 단계 오류 → STOPPED</text>
 <rect x="45" y="659" width="1450" height="53" rx="8" fill="#f0f4f8" stroke="#a8bacb" stroke-width="1"/>
-<text x="65" y="692" font-size="18" font-weight="700" text-anchor="start" fill="#132a45">이동 요청(NAV): NAV_GLOBAL, NAV_PRECISE만. 나머지 STOP. 실시간 추종·자동 재시도·자동 후진 제외.</text>
+<text x="65" y="692" font-size="18" font-weight="700" text-anchor="start" fill="#132a45">이동 요청(NAV): NAV_GLOBAL, NAV_PRECISE만. 나머지 STOP. Phase 2 추종은 별도 계약·검증.</text>
 <text x="48" y="735" font-size="15" font-weight="400" text-anchor="start" fill="#506a80">Fake FSM은 합성 이벤트만 시연하며 실제 모터 제어, 비전 또는 안전 확인을 수행하지 않음</text>
 </svg>

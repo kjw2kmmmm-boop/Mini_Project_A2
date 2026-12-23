@@ -6,7 +6,7 @@
 | 시뮬레이션 | Gazebo Harmonic (별도 설치; 현재 real/sim Launch 비활성) |
 | PC ↔ TurtleBot4 DDS | ROS_DOMAIN_ID/RMW/namespace 팀 합의; 실제 TurtleBot4 설정 확인 |
 | fake/contract | ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST, 별도 DOMAIN ID 권장 |
-| 모델 및 보정 | 파일 경로/버전/checksum을 HANDOFF에 적고 실제 raw 영상/키/가중치 커밋 금지 |
+| 모델 및 보정 | 파일 경로/버전/checksum을 HANDOFF에 적는다. 기존 외부 웹캠 가중치만 보존하고 추가 가중치·raw 영상·키는 승인 전 커밋 금지 |
 
 개인 노트북의 기존 ROS 환경을 보존한다. 다른 프로젝트 / GPU PC용 DDS profile을 강제하지 않는다.
 ```bash
@@ -18,7 +18,8 @@ colcon build --symlink-install
 source install/local_setup.bash
 ros2 pkg prefix rc_interfaces
 ```
-팀 전체가 같은 인터페이스 기준 SHA인지 확인한다. 이전 build/install에 남은 IDL과 혼합하지 않는다.
+팀 전체가 같은 인터페이스 기준 SHA인지 확인한다. 이전 build/install에 남은 IDL/vision_params.yaml과 혼합하지 않는다. 새 작업공간에서 재빌드한다.
+비전 설정은 `rc_vision/config/webcam_params.yaml` 및 `oakd_params.yaml`으로 분리했다. package share 상대경로인 `model_weights`는 실제 담당자 코드가 `get_package_share_directory('rc_vision')` 기준으로 해석해야 한다. 초기 CPU 설정은 휴대성 기준이며 GPU 전환은 실제 시험 후 설정한다.
 패키지 선택 빌드 시 --packages-up-to rc_control rc_vision rc_navigation rc_bringup으로 종속성 포함.
 장비 의존성 optional turtlebot4_beep은 Create3 메시지 패키지가 필요. ROS 정식 설치에서 rosdep/apt 우선.
 requirements.txt는 확정 Vision deps가 아직 없음을 표시한다. 각 담당자는 사용한 버전을 문서/의존성에 반영.

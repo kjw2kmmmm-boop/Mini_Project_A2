@@ -1,5 +1,6 @@
 # 담당자별 모듈 개발 가이드 — v0.3
 
+이 브랜치는 기능 완성본이 아니라 독립 개발 및 인계 기준이다. 각 담당자의 검증된 알고리즘은 보존하고 공통 계약에 맞춘 어댑터만 연결한다.
 모든 주 계산은 USER PC에서 실행한다. 로봇 내부의 기본 센서·통신·구동 드라이버는 유지한다.
 각 기능은 독립 실행·단위 검증 가능해야 하며 실제 모델/교정/Costmap/제어는 팀원 구현 범위다.
 
@@ -9,6 +10,7 @@
 | 로봇 비전 | detector.py, coordinate_transform.py, oakd_node.py | RGB-D/CameraInfo/TF → ObserveLocal의 TargetRelative | RGB-depth 정합, 거리/각도 오차, ACQUIRE와 VERIFY 새 관측 |
 | 자율주행 | approach_goal.py, navigation_node.py, config/maps | ComputeApproach GLOBAL/PRECISE → 검증 pose, Nav2 후보 | map/TF/Costmap/footprint, 도달·회피·최종 오차 |
 | 관제/안전 | states.py, contracts.py, mission_fsm_node.py, velocity_mux_node.py | 관측·서비스·Action → 상태/permit | 순차 Goal, 실제 정지 barrier, ID/lease/timeout/최종 검증 |
+| System Monitor (개발 예정) | 별도 모듈, 기존 ROS 계약 구독 | TargetMap/MissionStatus → 표시; Trigger → 작업자 요청 | 감지·유효성·미션·오류 구분, 직접 속도 발행 없음 |
 | 통합 | rc_interfaces, rc_bringup, docs/tests | 동일 계약/환경 설정 | 단위→ROS mock→실물 승인 |
 | 부가음 | turtlebot4_beep | 승인 namespace/상태 → audio | 안전 경로 비간섭 |
 
@@ -26,7 +28,9 @@
 ## 2. 외부 비전 (PC)
 - camera driver에서 RGB를 받고 detection model이 RC Car를 찾는다. detector.Detection은 내부값이다.
 - 바닥 대표점과 calibration으로 실제 map 좌표 변환; TargetMap에서 stamp, frame, valid flag를 보존.
-- 실제 보정/가중치는 팀원이 제공해야 한다. 템플릿은 검출하지 않는다.
+- 외부 웹캠 기존 가중치는 `weights/webcam/yolo8n_best.pt`로 제공한다. `config/webcam_params.yaml`의 `model_weights`는 설치된 package share 기준 상대경로이다. 실제 추론, 대표점, 클래스 선택, 교정 검증은 팀원 제공 대상이며 템플릿은 검출하지 않는다.
+- ROS 이미지 토픽을 입력으로 사용한다. 기존 OpenCV `VideoCapture` 기반 개발 도구는 별도 검증용으로 보존할 수 있지만 어댑터에서 카메라 장치 번호를 하드코딩하지 않는다.
+- 실제 모델 선택/Confidence/해상도/CPU-GPU는 검출 성능·처리 시간 검증 후 확정한다. 초기 설정 0.8/640/cpu를 실측 승인값으로 간주하지 않는다.
 ```bash
 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST ros2 run rc_vision webcam_node --ros-args -p image_topic:=/rc_car/fake/test/webcam_rgb
 ```
@@ -34,6 +38,7 @@ ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST ros2 run rc_vision webcam_node --ros-arg
 ## 3. 로봇 자체 카메라 비전 (PC 추론)
 - Raspberry Pi OAK-D 드라이버의 RGB + 대응 Depth + CameraInfo를 PC로 받는다.
 - 실제 요청 ACQUIRE/VERIFY에 맞는 새 동기 프레임과 TF로 bearing/distance를 계산한다.
+- `config/oakd_params.yaml`에 모델·입력 토픽을 별도로 선언했다. 빈 경로와 -1/0은 미확정 표시이며 사용 불가. 외부 웹캠 가중치를 자동으로 선택하지 않는다.
 - 카메라 축과 base_link 축 차이를 명시하고 카메라 중심이 아닌 base_link 기준 거리로 통일.
 - 현재 oakd_node는 RGB stamp만 기억하며 ObserveLocal 서비스에서 실패 반환. 동기화/모델/교정은 미구현.
 ```bash
@@ -61,6 +66,7 @@ ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST ros2 run rc_navigation navigation_node
 - real/sim은 별도 승인 후 구현. 공통 계약과 launch 변경은 보호 경로이고 통합 PR로 리뷰한다.
 
 ## 6. 팀원 검증/인수인계
+- [개발 단계 및 요구사항](ROADMAP.md)의 개발 담당 및 인계 기준을 확인한다. Detection Alert, Monitor, Dock/Undock의 신규 알고리즘은 이 통합 기준에서 미리 구현하지 않는다.
 - 담당자별 실행명령, 실제 topic/type/QoS/frame/주기/stamp, 모델 checksum, 교정 근거, 지도 기준, 테스트 결과를 기록.
 - 기능별 테스트 파일을 작성한다 (예: test_webcam.py/test_oakd.py/test_navigation.py).
 - PC CPU/RAM, 네트워크 지연/대역폭, 모델 처리 시간, Nav2 위치/방향 오차 및 stop 확인 지연을 측정.

@@ -13,6 +13,8 @@
 <text x="63" y="310" font-size="16" font-weight="400" text-anchor="start" fill="#263e55">oakd_node : 재인식 / 검증 service</text>
 <text x="63" y="333" font-size="16" font-weight="400" text-anchor="start" fill="#263e55">detector : 추론 core</text>
 <text x="63" y="356" font-size="16" font-weight="400" text-anchor="start" fill="#263e55">coordinate_transform : 교정 core</text>
+<text x="63" y="379" font-size="16" font-weight="400" text-anchor="start" fill="#263e55">config : webcam / oakd 분리</text>
+<text x="63" y="402" font-size="16" font-weight="400" text-anchor="start" fill="#263e55">weights/webcam : 외부 웹캠 모델</text>
 <rect x="515" y="227" width="430" height="188" rx="13" fill="#f2edfb" stroke="#7255ac" stroke-width="1.8"/>
 <text x="533" y="259" font-size="23" font-weight="700" text-anchor="start" fill="#7255ac">rc_control  ·  USER PC</text>
 <text x="533" y="287" font-size="16" font-weight="400" text-anchor="start" fill="#263e55">states : 순수 FSM</text>
@@ -32,5 +34,5 @@
 <rect x="45" y="584" width="1370" height="62" rx="10" fill="#fff" stroke="#a8bacb" stroke-width="1.5"/>
 <text x="65" y="610" font-size="19" font-weight="700" text-anchor="start" fill="#087f72">TurtleBot4 기본 bringup (별도)  |  Raspberry Pi 센서·통신·구동</text>
 <text x="65" y="634" font-size="15" font-weight="400" text-anchor="start" fill="#506a80">turtlebot4_beep: 선택 기능, 핵심 통합에서 실행하지 않음</text>
-<text x="48" y="665" font-size="15" font-weight="400" text-anchor="start" fill="#506a80">패키지 관계 및 책임 범위이며 실제 ROS 데이터 방향은 통신 구조도 참고</text>
+<text x="48" y="665" font-size="15" font-weight="400" text-anchor="start" fill="#506a80">Monitor (예정): TargetMap / MissionStatus 구독, Trigger 요청 · 패키지 경계와 실제 통신 방향은 통신 구조도 참고</text>
 </svg>

@@ -1,6 +1,7 @@
 """Run only on sourced ROS Jazzy. Tests mock and fail-closed adapters; never drives."""
 import os
 import time
+from pathlib import Path
 
 # Require explicit isolation before import/init. No hardware topics or goals.
 if os.getenv('ROS_AUTOMATIC_DISCOVERY_RANGE') != 'LOCALHOST':
@@ -8,6 +9,7 @@ if os.getenv('ROS_AUTOMATIC_DISCOVERY_RANGE') != 'LOCALHOST':
 
 import rclpy
 from rclpy.action import ActionClient, ActionServer
+from ament_index_python.packages import get_package_share_directory
 from rclpy.executors import SingleThreadedExecutor
 from rclpy.node import Node
 from rclpy.qos import QoSProfile, qos_profile_sensor_data
@@ -32,7 +34,14 @@ def get_future(executor, future, label):
     return future.result()
 
 def main():
-    rclpy.init(args=['--ros-args', '-p', 'image_topic:=/rc_car/fake/test/image'])
+    share = Path(get_package_share_directory('rc_vision'))
+    webcam_config = share / 'config' / 'webcam_params.yaml'
+    oakd_config = share / 'config' / 'oakd_params.yaml'
+    assert webcam_config.is_file() and oakd_config.is_file()
+    assert not (share / 'config' / 'vision_params.yaml').exists(), 'Use a clean overlay'
+    rclpy.init(args=['--ros-args', '--params-file', str(webcam_config),
+                     '--params-file', str(oakd_config),
+                     '-p', 'image_topic:=/rc_car/fake/test/image'])
     executor = SingleThreadedExecutor()
     nodes = []
     mock_servers = []
@@ -41,6 +50,14 @@ def main():
             node = cls()
             nodes.append(node)
             executor.add_node(node)
+        webcam_weights = nodes[0].get_parameter('model_weights').value
+        assert webcam_weights == 'weights/webcam/yolo8n_best.pt'
+        assert (share / webcam_weights).is_file(), 'External webcam weights not installed'
+        assert nodes[0].get_parameter('device').value == 'cpu'
+        assert nodes[0].get_parameter('conf_threshold').value == 0.8
+        assert nodes[1].get_parameter('model_weights').value == ''
+        assert nodes[1].get_parameter('conf_threshold').value == -1.0
+        assert nodes[1].get_parameter('aligned_depth_topic').value == ''
         tester = Node('isolated_contract_tester')
         nodes.append(tester)
         executor.add_node(tester)

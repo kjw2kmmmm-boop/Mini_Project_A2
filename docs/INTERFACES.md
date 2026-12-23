@@ -22,6 +22,11 @@
  /rc_car/fake/vision/observe_local, /rc_car/fake/navigation/compute_approach만 제공한다.
 서비스·비전 어댑터는 실패/무효만 반환하며 실제 제어권은 항상 STOP이다.
 
+## 1.1 Phase 1 추가 연동 계획 (기존 IDL 유지)
+- Detection Alert / System Monitor: Topic `/rc_car/global_goal`의 detected/position_valid/confidence/stamp 및 `/rc_car/control/status`의 상태·오류·허가를 구독하는 소비자. 탐지 알림과 유효한 이동 좌표, 실제 이동 허가를 서로 구분한다. 작업자 명령은 기존 `/rc_car/start`, `/rc_car/stop`, `/rc_car/reset`을 사용한다. 구현 예정이며 fake 네임스페이스에서는 mock/읽기 전용으로 검증한다.
+- Dock/Undock 및 초기화: 장비에서 제공하는 표준 Action과 상태 피드백을 조사해 관제에 연동한다. FQN/type/QoS와 실제 제어권·안전 경로는 장비 확인 및 공통 PR 승인 전 미확정(현재 NAV/STOP 계약으로 전용 도킹 동작을 허가하지 않는다).
+- Phase 2 Tracking & Approach는 현재 IDL에 추가하지 않는다. 추종 방식, 목표 갱신, 객체 상실, 정지 및 단일 안전 출력 경로를 승인한 후 별도 공통 계약 PR로 변경한다.
+
 ## 2. 장치 간 ROS 2 표준 센서 계약
 아래는 의미와 타입이다. 표준 이름 예시는 조사 시작점이며 실물 FQN이 아니다.
 | 입력 | 타입 | 생산 → 소비 | 시각/좌표 |

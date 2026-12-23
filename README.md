@@ -1,14 +1,15 @@
 # Mini_Project_A2 — TurtleBot4 RC Car 2단계 접근
 
-ROKEY 협동4 미니 프로젝트 · 통합 기준 브랜치 `Mini_Project` · 계약 v0.3 초안
+ROKEY 협동4 미니 프로젝트 · 통합 기준 브랜치 `Mini_Project` · 통합 기준 v0.4 · ROS 계약 v0.3 유지
 
 외부 웹카메라로 RC Car의 전역 위치를 인식하고 1차 자율주행으로 접근합니다.
 로봇이 정지하면 OAK-D RGB-D로 재인식하여 보정된 2차 접근 자세를 계산하고,
 Nav2를 재사용해 정밀 접근한 뒤 최종 거리와 방향을 확인합니다.
-MVP 대상은 정지 상태의 RC Car이며 동적 추종은 범위 밖입니다.
+Phase 1은 정지 RC Car의 2단계 접근입니다. Phase 2의 이동 객체 Tracking & Approach는 Phase 1 통합 이후 별도 계약 검토를 거쳐 추가합니다.
 
-> **현재 구현 범위:** 독립 모듈 개발용 IDL/통신 계약, 순수 FSM·기하/검증 함수,
-> 격리된 fake 시나리오 및 fail-closed ROS 어댑터. 실제 모델·카메라 교정·Costmap 검증·
+> **목적:** 완성된 로봇 제어 코드가 아니라 팀원별 단위 기능을 기존 알고리즘 그대로 연결하기 위한 공통 통합 기준입니다.
+> 현재 제공 범위는 IDL/통신 계약, 순수 FSM·기하/검증 함수, 격리된 fake 시나리오, fail-closed ROS 어댑터 및 설정 양식입니다.
+> 외부 웹캠 모델 파일은 보존하되 실제 추론·카메라 교정·Costmap 검증·
 > Nav2 Action client·속도 안전 경로는 팀 구현 및 검증 대상입니다.
 > real/sim 실행은 아직 비활성화되며 fake/contract 모드는 로봇 속도를 발행하지 않습니다.
 
@@ -26,9 +27,10 @@ ROS 2 Jazzy / Wi-Fi / DDS. 로봇 namespace, 토픽 이름, 영상 전송 방식
 속도 메시지 타입은 실물 환경에서 조사하고 명시적으로 설정합니다.
 지도 생성 단계에는 SLAM Toolbox를, 운용 단계에는 저장된 지도 + AMCL + Nav2를 사용합니다.
 
-## 2. 기능 시나리오
+## 2. Phase 1 기능 시나리오
 ![Two-stage mission flow](docs/images/mission_flow.svg)
 
+0. 준비 단계: 센서·지도·TF·도킹 상태 확인 및 Detection Alert 표시. 명시적 START 승인 후 이동 가능한 미션을 시작합니다(현장 연동 예정).
 1. 외부 웹카메라 인식 및 pixel-to-map 교정 → 목표 객체 좌표 검증.
 2. 안전한 1차 접근 자세 계산 → Nav2 Action → 이동 결과 확인 및 실제 정지.
 3. 정지 후 OAK-D 재인식 요청 → RGB-D/TF로 상대 위치 측정 및 지도 좌표 변환.
@@ -37,7 +39,7 @@ ROS 2 Jazzy / Wi-Fi / DDS. 로봇 namespace, 토픽 이름, 영상 전송 방식
 
 이미 승인된 최종 허용 범위 안이면 2차 이동만 생략하고 새 관측으로 최종 검증합니다.
 객체 상실·TF/교정 실패·경로 없음·이동 실패·통신/안전 이상은 정지 및 오류 보고합니다.
-작업 중 이동 목표를 계속 갱신하거나 실시간 추종하지 않습니다.
+Phase 1에서는 작업 중 이동 목표를 계속 갱신하거나 실시간 추종하지 않습니다. Detection Alert, System Monitor, Dock/Undock의 연동 범위와 Phase 2 계획은 [개발 단계 및 요구사항](docs/ROADMAP.md)을 참조합니다.
 
 ## 3. 패키지와 ROS 2 통신
 ![Package structure](docs/images/package_structure.svg)
@@ -63,7 +65,13 @@ ROS 2 Jazzy / Wi-Fi / DDS. 로봇 namespace, 토픽 이름, 영상 전송 방식
 | 로봇 비전 | [oakd_node.py](src/rc_vision/rc_vision/oakd_node.py), [coordinate_transform.py](src/rc_vision/rc_vision/coordinate_transform.py) | RGB-D 정합, TF, 1회 재인식·최종 검증 |
 | 자율주행 | [navigation_node.py](src/rc_navigation/rc_navigation/navigation_node.py), [approach_goal.py](src/rc_navigation/rc_navigation/approach_goal.py), config/maps | GLOBAL/PRECISE 안전 목표, 지도·AMCL·Nav2 |
 | 관제 및 안전 | [states.py](src/rc_control/rc_control/states.py), [contracts.py](src/rc_control/rc_control/contracts.py), [mission_fsm_node.py](src/rc_control/rc_control/mission_fsm_node.py), [velocity_mux_node.py](src/rc_control/rc_control/velocity_mux_node.py) | 상태 전이, 정지 확인, 단일 허가, 오류 |
+| System Monitor (개발 예정) | `MissionStatus`, `TargetMap`, 작업자 Trigger 계약 | 상태·탐지 여부·오류 표시, 읽기/제어 경계 |
 | 통합 | `rc_interfaces`, `rc_bringup`, docs/tests | 공통 IDL/계약, launch/remap, 재현 및 시험 증거 |
+
+### 외부 웹캠 모델 및 설정
+- [외부 웹캠 설정](src/rc_vision/config/webcam_params.yaml): 기존 가중치와 초깃값을 명시. 카메라 입력은 ROS 이미지 토픽이며 장치 번호는 드라이버 설정으로 분리합니다.
+- [OAK-D 설정](src/rc_vision/config/oakd_params.yaml): 별도 RGB/Depth/CameraInfo 및 미확정 모델 설정.
+- [가중치 관리](src/rc_vision/weights/README.md): 기존 외부 웹캠 모델 `weights/webcam/yolo8n_best.pt`만 설치. OAK-D에서 자동 재사용하지 않습니다. 모델 추론은 팀원 구현 대상입니다.
 
 각 담당자는 핵심 알고리즘을 순수 함수/클래스로 두고 ROS 노드에서 입출력 변환만 수행합니다.
 모델/교정/지도/설정은 별도로 관리하고 타 파트 구현을 직접 import하지 않습니다.
@@ -78,7 +86,7 @@ source install/local_setup.bash
 export ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
 ```
 
-이전 v0.2 IDL 사용 환경은 기존 build/install/log를 혼합하지 말고 새 작업공간에서 재빌드합니다.
+이전 v0.2 IDL 사용 환경 또는 이전 `vision_params.yaml` 설치본이 있는 환경은 기존 build/install/log를 혼합하지 말고 새 작업공간에서 재빌드합니다.
 경고음 패키지 `turtlebot4_beep`는 별도 선택 기능이며 core 모드에서는 실행하지 않습니다.
 
 ### Fake: 상태 전이만 시연
@@ -101,7 +109,7 @@ Fake의 모든 관측/이동/정지 성공은 **합성 이벤트**이며 제어 
 ```bash
 ros2 launch rc_bringup system.launch.py mode:=contract
 ```
-webcam, OAK-D, 접근점 템플릿만 격리 실행합니다. 이미지 입력은 fake 테스트 토픽,
+webcam, OAK-D, 접근점 템플릿만 격리 실행합니다. 두 카메라별 YAML은 설치된 package share에서 읽으며 이미지 입력은 fake 테스트 토픽,
 로컬 인식 및 접근점 서비스는 실패 응답만 반환합니다. Fake FSM과 별도의 시험입니다.
 
 ### 정적·단위·ROS 통신 시험
@@ -118,6 +126,6 @@ ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST python3 tests/ros_contract_smoke.py
 - [시나리오](docs/SCENARIO.md) · [아키텍처](docs/ARCHITECTURE.md) · [인터페이스](docs/INTERFACES.md)
 - [개발 가이드](docs/DEVELOPMENT.md) · [환경](docs/ENVIRONMENT.md) · [검증 계획](docs/TEST_PLAN.md)
 - [AI 작업 규칙](AGENTS.md) · [팀 규약](CONTRIBUTING.md) · [통합 가이드](docs/INTEGRATION_GUIDE.md) · [인계 양식](docs/HANDOFF_TEMPLATE.md)
-- [v0.2 → v0.3 변경 이력](docs/CHANGELOG.md)
+- [개발 단계 및 강의 요구사항 매핑](docs/ROADMAP.md) · [변경 이력](docs/CHANGELOG.md)
 
 - [마이그레이션 매핑 및 검증 기록](docs/MIGRATION_V03.md)

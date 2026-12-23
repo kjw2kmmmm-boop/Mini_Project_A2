@@ -1,0 +1,9 @@
+# External fixed USB webcam. The camera driver, not the vision node, opens the device.
+webcam_template:
+  ros__parameters:
+    image_topic: ""  # Set to the actual driver topic. Contract launch uses a synthetic topic.
+    model_weights: "weights/webcam/yolo8n_best.pt"  # Relative to share/rc_vision.
+    conf_threshold: 0.8  # Existing vision team's initial value; verify on site.
+    imgsz: 640
+    device: "cpu"  # Portable starting point; choose GPU explicitly after testing.
+    calibration_file: ""  # Approved pixel-to-map calibration; not supplied.

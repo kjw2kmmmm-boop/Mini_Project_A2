@@ -47,8 +47,17 @@ def check():
         require(e['name'] in docs and e['type'] in docs, f'Endpoint missing from docs: {e}')
     for filename in ('AGENTS.md','README.md','CONTRIBUTING.md','docs/SCENARIO.md',
                      'docs/DEVELOPMENT.md','docs/INTEGRATION_GUIDE.md','docs/HANDOFF_TEMPLATE.md',
-                     'docs/ENVIRONMENT.md','docs/TEST_PLAN.md','docs/CHANGELOG.md'):
+                     'docs/ENVIRONMENT.md','docs/TEST_PLAN.md','docs/CHANGELOG.md','docs/ROADMAP.md'):
         require((ROOT/filename).is_file(), f'Document missing: {filename}')
+    # No algorithm is executed here. Check configuration layout and installed file mapping.
+    vision = ROOT/'src/rc_vision'
+    for name in ('webcam_params.yaml', 'oakd_params.yaml'):
+        require((vision/'config'/name).is_file(), f'Missing camera-specific config: {name}')
+        require(name in (ROOT/'src/rc_bringup/launch/system.launch.py').read_text(),
+                f'Contract launch missing config: {name}')
+    require(not (vision/'config/vision_params.yaml').exists(), 'Obsolete vision_params.yaml')
+    require('weights/webcam/yolo8n_best.pt' in (vision/'setup.py').read_text(),
+            'External webcam weights not registered for installation')
     # Check registered entry points and their isolated endpoint constants.
     modules = {'webcam_node':'rc_vision','oakd_node':'rc_vision',
                'navigation_node':'rc_navigation'}

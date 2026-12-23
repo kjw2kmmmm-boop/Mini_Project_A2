@@ -20,7 +20,9 @@
 | STOP / RESET | STOP 래치 및 새 사전 점검 |
 | stale/invalid/NaN/미래 stamp | 관측/permit 무효 |
 | 잘못된 motion_id | 이전 Goal 허가 거부 |
-| ROS smoke | 독립 어댑터 실패 응답, 메시지 roundtrip, 순차 Nav2 mock 2개 |
+| ROS smoke | 카메라별 설정 및 설치된 외부 웹캠 가중치 확인(추론 없음), 독립 어댑터 실패 응답, 메시지 roundtrip, 순차 Nav2 mock 2개 |
+| Detection Alert/Monitor (담당자 구현 후) | 탐지/유효 좌표/실제 허가 구분, 상태와 오류 표시; fake 데이터와 실제 데이터 구분 |
+| Dock/Undock 및 초기화 (담당자 구현 후) | 상태/표준 Action 결과/도킹 안전 경로 및 초기 위치 검증; 현재 미구현 |
 | 실제 교정 | 기준점/미사용 검증점 map 오차 기록 |
 | 실제 OAK-D | RGB-D/TF 일치, 거리/방향 오차·유효 거리, 새 관측 |
 | 실제 Nav2 | 1차/2차 접근 거리·각도·도달 오차, 실제 정지 후 재인식 |
@@ -37,5 +39,5 @@ source install/local_setup.bash
 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST python3 tests/ros_contract_smoke.py
 ```
 
-A/B 성공은 C~F 성공이 아니다. 통합 담당자는 실제 실행 환경·PASS/FAIL/SKIP 및 사유를 기록한다.
+A/B 성공은 C~F 성공이 아니다. 새 비전 설정 및 모델 설치 검증은 실제 추론 성공을 뜻하지 않는다. 통합 담당자는 실제 실행 환경·PASS/FAIL/SKIP 및 사유를 기록한다.
 Fake/contract run은 실물 명령을 생성하지 않는다. real/sim 모드는 아직 비활성.

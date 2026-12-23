@@ -14,8 +14,9 @@ Thumbs.db
 .vscode/
 .idea/
 
-# 대용량 YOLO 가중치 파일을 Git에서 제외하려면 아래 주석 해제
-# *.pt
+# Only the existing team-approved external-webcam asset is tracked.
+*.pt
+!src/rc_vision/weights/webcam/yolo8n_best.pt
 # Local environment, secrets, generated data
 .env
 .env.*

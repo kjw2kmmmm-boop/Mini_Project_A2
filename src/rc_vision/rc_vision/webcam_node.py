@@ -8,7 +8,13 @@ from rc_interfaces.msg import TargetMap
 class WebcamNode(Node):
     def __init__(self):
         super().__init__('webcam_template')
+        # Parameter interface only: no model load, camera open, or inference in the template.
         self.declare_parameter('image_topic', '')
+        self.declare_parameter('model_weights', 'weights/webcam/yolo8n_best.pt')
+        self.declare_parameter('conf_threshold', 0.8)
+        self.declare_parameter('imgsz', 640)
+        self.declare_parameter('device', 'cpu')
+        self.declare_parameter('calibration_file', '')
         topic = self.get_parameter('image_topic').value
         if not topic:
             raise ValueError('Set image_topic explicitly; camera topic may not be assumed')

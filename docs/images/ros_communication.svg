@@ -18,10 +18,11 @@
 <text x="80" y="520" font-size="16" font-weight="400" text-anchor="start" fill="#263e55">/rc_car/vision/observe_local</text>
 <text x="80" y="543" font-size="16" font-weight="400" text-anchor="start" fill="#263e55">phase = ACQUIRE / VERIFY</text>
 <rect x="62" y="673" width="390" height="141" rx="13" fill="#f0f4f8" stroke="#506a80" stroke-width="1.8"/>
-<text x="80" y="705" font-size="19" font-weight="700" text-anchor="start" fill="#506a80">Operator / Monitor</text>
+<text x="80" y="705" font-size="19" font-weight="700" text-anchor="start" fill="#506a80">Operator / Monitor (예정)</text>
 <text x="80" y="733" font-size="16" font-weight="400" text-anchor="start" fill="#263e55">Trigger : start / stop / reset</text>
 <text x="80" y="756" font-size="16" font-weight="400" text-anchor="start" fill="#263e55">Topic : MissionStatus</text>
 <text x="80" y="779" font-size="16" font-weight="400" text-anchor="start" fill="#263e55">/rc_car/control/status</text>
+<text x="80" y="802" font-size="15" font-weight="400" text-anchor="start" fill="#263e55">TargetMap: Detection Alert (예정)</text>
 <rect x="686" y="316" width="406" height="214" rx="13" fill="#f2edfb" stroke="#7255ac" stroke-width="1.8"/>
 <text x="704" y="348" font-size="22" font-weight="700" text-anchor="start" fill="#7255ac">Mission Control</text>
 <text x="704" y="376" font-size="16" font-weight="400" text-anchor="start" fill="#263e55">단일 미션 및 Goal lifecycle</text>

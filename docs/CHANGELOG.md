@@ -1,5 +1,12 @@
 # 통합 계약 변경 이력
 
+## 통합 기준 v0.4 — ROS 계약 v0.3 유지
+- 변경 범위: Mini_Project만. 팀원 핵심 알고리즘/IDL/논리 엔드포인트 및 fake/contract 안전 경계 보존.
+- 외부 웹캠 기존 가중치를 `weights/webcam/yolo8n_best.pt`로 동일 blob 이동, 공용 vision_params 및 불필요한 빈 디렉터리 표시 삭제. 새 webcam/oakd YAML, 노드 파라미터 선언 및 package share 설치/contract launch 연결.
+- 외부 카메라의 장치 번호 하드코딩 제거(드라이버 책임), 모델 파일명 경로 정리, CPU 시작 설정. 실제 추론은 미구현.
+- Detection Alert/Monitor/Dock/Undock은 Phase 1 연동 계획, 추종은 Phase 2. 신규 ROS 타입 또는 실제 기능 구현은 하지 않음.
+- 추가 가중치 정책, 팀별 산출물 및 설정/ROS smoke 검증 기준 정리.
+
 ## v0.3 — Mini_Project (검토용)
 - 기준: Mini_Project_A2 @ ec6c2e50ff30be9ed9737d47970e0fc59ea08275; 원본 브랜치 유지.
 - PC 중심형: 두 카메라 비전, 관제, SLAM/AMCL/Nav2, 접근 계산은 PC. 로봇은 센서·구동.
