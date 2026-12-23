@@ -12,14 +12,11 @@ setup(
         ('share/ament_index/resource_index/packages', ['resource/' + package_name]),
         ('share/' + package_name, ['package.xml']),
         (os.path.join('share', package_name, 'launch'), glob('launch/*.launch.py')),
-<<<<<<< HEAD
         (os.path.join('share', package_name, 'config'), glob('config/*.yaml')),
         (os.path.join('share', package_name, 'weights', 'webcam'),
          ['weights/webcam/yolo8n_best.pt']),
-=======
         (os.path.join('share', package_name, 'config'), glob('config/*')),
         (os.path.join('share', package_name, 'weights'), glob('weights/*.pt')),
->>>>>>> 80eedf5 (rc_vision에 webcam_yolo_node.py << 만들어둠)
     ],
     install_requires=['setuptools'],
     zip_safe=True,

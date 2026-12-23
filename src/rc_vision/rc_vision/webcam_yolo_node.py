@@ -1,16 +1,19 @@
 #!/usr/bin/env python3
 """ROS 2 Integrated Webcam Calibration + Multi-Object YOLO Coordinate Publisher.
 
-주요 기능:
-  1. conf_threshold 기본값 0.8 적용
-  2. 카메라 [4, 3, 2, 1, 0] 자동 탐색 및 GPU(0) -> CPU 자동 폴백
-  3. 4점 클릭 호모그래피 캘리브레이션 (P1 막대 교차점 = (0, 0) 원점, 'l' 키로 기존 파일 로드 가능)
-  4. RC카와 더미(Dummy) 등 화면 내 0.8 이상 모든 객체 동시 검출 및 시각화
-  5. 좌표 토픽 동시 발행:
-     - /rc_vision/rc_car_point (geometry_msgs/PointStamped): RC카 좌표
-     - /rc_vision/dummy_point  (geometry_msgs/PointStamped): 더미 좌표
-     - /rc_vision/all_points   (geometry_msgs/PointStamped): 검출된 모든 객체 좌표
-     - /rc_car/global_goal     (rc_interfaces/TargetMap)   : 팀 규격 목표 좌표 (RC카 우선)
+동작 순서:
+  1. 시작 시 homography.npy(3x3)가 있으면 자동 로드 -> 바로 YOLO 탐지 및 토픽 발행
+  2. 없으면 4점 클릭 캘리브레이션 모드 진입 (P1 막대 교차점 = (0, 0) 원점)
+     - P1 (0.0, 0.0): 두 막대가 만나는 안쪽 교차점 (원점)
+     - P2 (1.0, 0.0): 가로 막대 오른쪽 끝
+     - P3 (1.0, 1.0): 뒤쪽 벽과 우측 벽 모서리
+     - P4 (0.0, 1.0): 세로 막대 위쪽 끝
+  3. conf_threshold 기본값 0.8로 RC카와 더미 동시 검출
+  4. 바운딩 박스 중심점((x1+x2)/2, (y1+y2)/2)을 호모그래피로 바닥 좌표(m) 변환 후 발행:
+     - /rc_vision/rc_car_point (geometry_msgs/PointStamped)
+     - /rc_vision/dummy_point  (geometry_msgs/PointStamped)
+     - /rc_vision/target_point (geometry_msgs/PointStamped)
+     - /rc_car/global_goal     (rc_interfaces/TargetMap)
 """
 import glob
 import os
@@ -140,6 +143,7 @@ class WebcamYoloNode(Node):
         self.declare_parameter("conf_threshold", 0.8)
         self.declare_parameter("imgsz", 640)
         self.declare_parameter("device", "0")
+        self.declare_parameter("auto_load_calibration", True)
         self.declare_parameter("rc_topic", "/rc_vision/rc_car_point")
         self.declare_parameter("dummy_topic", "/rc_vision/dummy_point")
         self.declare_parameter("all_topic", "/rc_vision/target_point")
@@ -152,6 +156,7 @@ class WebcamYoloNode(Node):
         self.conf_threshold = float(self.get_parameter("conf_threshold").value)
         self.imgsz = int(self.get_parameter("imgsz").value)
         device_param = str(self.get_parameter("device").value)
+        auto_load = bool(self.get_parameter("auto_load_calibration").value)
 
         rc_topic = str(self.get_parameter("rc_topic").value)
         dummy_topic = str(self.get_parameter("dummy_topic").value)
@@ -210,6 +215,10 @@ class WebcamYoloNode(Node):
         self.clicked_pts = []
         self.H = None
 
+        # 저장된 homography.npy 자동 로드
+        if auto_load and os.path.isfile(self.save_path):
+            self._load_homography(startup=True)
+
         # 4. 카메라 자동 연결
         self.cap, self.camera_id = open_camera_auto(
             preferred_cam, self.width, self.height, self.get_logger()
@@ -222,8 +231,29 @@ class WebcamYoloNode(Node):
         cv2.namedWindow(self.window_name)
         cv2.setMouseCallback(self.window_name, self.mouse_callback)
 
-        self.get_logger().info("기준점 4개를 순서대로 클릭하세요. ('l': 저장된 행렬 불러오기, 'r': 초기화, 'q': 종료)")
+        if self.H is None:
+            self.get_logger().info(
+                "기준점 4개를 순서대로 클릭하세요. ('l': 저장된 행렬 불러오기, 'r': 초기화, 'q': 종료)"
+            )
+        else:
+            self.get_logger().info(
+                "자동 로드 완료: YOLO 탐지 중 ('r': 다시 점 찍기, 'l': 재로드, 'q': 종료)"
+            )
+
         self.timer = self.create_timer(1.0 / 30.0, self.timer_callback)
+
+    def _load_homography(self, startup: bool = False) -> bool:
+        try:
+            loaded_h = np.load(self.save_path)
+            if isinstance(loaded_h, np.ndarray) and loaded_h.shape == (3, 3):
+                self.H = loaded_h.astype(np.float64)
+                prefix = "자동 로드 완료" if startup else "저장된 호모그래피 로드 완료"
+                self.get_logger().info(f"{prefix} ({self.save_path}) -> YOLO 탐지 시작")
+                return True
+            self.get_logger().warn(f"homography.npy 형식이 (3,3)이 아닙니다: {self.save_path}")
+        except Exception as exc:
+            self.get_logger().warn(f"homography.npy 로드 실패 ({exc}): {self.save_path}")
+        return False
 
     @staticmethod
     def pixel_to_meter(px: float, py: float, H: np.ndarray) -> tuple[float, float]:
@@ -349,10 +379,9 @@ class WebcamYoloNode(Node):
                 xyxys = boxes.xyxy.cpu().numpy()
                 clss = boxes.cls.cpu().numpy().astype(int)
 
-                best_target = None  # TargetMap 발행용 (RC카 최우선)
+                best_target = None
                 summary_list = []
 
-                # 검출된 모든 객체(컨피던스 0.8 이상)를 순회하며 동시에 표시 및 발행
                 for idx in np.argsort(-confs):
                     conf = float(confs[idx])
                     x1, y1, x2, y2 = xyxys[idx]
@@ -366,7 +395,6 @@ class WebcamYoloNode(Node):
                     is_dummy = self.is_dummy_class(cls_name, cls_id, total_classes)
                     box_color = (0, 165, 255) if is_dummy else (0, 255, 0)
 
-                    # 1) 공통 토픽 + 클래스별 전용 토픽 동시 발행
                     pt_msg = self.make_point_msg(now_msg, wx, wy)
                     self.all_pub.publish(pt_msg)
                     if is_dummy:
@@ -376,7 +404,6 @@ class WebcamYoloNode(Node):
                         if best_target is None:
                             best_target = (wx, wy, conf)
 
-                    # 2) 화면에 모든 바운딩 박스와 중심점 그리기
                     cv2.rectangle(display, (int(x1), int(y1)), (int(x2), int(y2)), box_color, 2)
                     cv2.circle(display, (int(cx), int(cy)), 6, (0, 0, 255), -1)
 
@@ -389,7 +416,6 @@ class WebcamYoloNode(Node):
 
                     summary_list.append(f"{cls_name}:({wx:.2f},{wy:.2f})")
 
-                # 3) 팀 규격 TargetMap 발행 (RC카가 검출됐을 때만 True, 더미만 있으면 False)
                 if best_target is not None:
                     self.publish_target_map(
                         now_msg, detected=True, wx=best_target[0], wy=best_target[1], conf=best_target[2]
@@ -401,7 +427,7 @@ class WebcamYoloNode(Node):
                 status_color = (0, 255, 0)
             else:
                 self.publish_target_map(now_msg, detected=False)
-                status = "YOLO Running (conf>=0.8) | No target ('r': Recalibrate, 'q': Quit)"
+                status = f"YOLO Running (conf>={self.conf_threshold}) | No target ('r': Recalibrate, 'q': Quit)"
                 status_color = (0, 220, 255)
 
             cv2.putText(display, status, (10, 28), cv2.FONT_HERSHEY_SIMPLEX, 0.58, (0, 0, 0), 4, cv2.LINE_AA)
@@ -419,8 +445,7 @@ class WebcamYoloNode(Node):
             self.get_logger().info("캘리브레이션 초기화: 기준점 4개를 다시 클릭해 주세요.")
         elif key == ord("l"):
             if os.path.isfile(self.save_path):
-                self.H = np.load(self.save_path)
-                self.get_logger().info(f"저장된 호모그래피 로드 완료 ({self.save_path}) -> YOLO 탐지 시작")
+                self._load_homography(startup=False)
             else:
                 self.get_logger().warn(f"저장된 행렬 파일이 없습니다: {self.save_path}")
 
