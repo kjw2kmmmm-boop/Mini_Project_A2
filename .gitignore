@@ -24,7 +24,6 @@ Thumbs.db
 venv/
 *.db3
 *.mcap
-*.pt
 *.onnx
 *.engine
 datasets/
