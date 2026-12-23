@@ -1,44 +1,41 @@
-# 통합 검증 계획
+# 검증 계획 — v0.3
 
-## 구분
-| 단계 | 무엇을 검증 | 근거 |
+| 계층 | 검증 내용 | 실행 / 근거 |
 |---|---|---|
-| A | 구조/IDL/엔드포인트/설정 계약 | scripts/check_interfaces.py |
-| B | 순수 FSM, 좌표/데이터 validator 및 실패 모드 | tests/test_fsm.py, test_contracts.py |
-| C | 실제 ROS 생성 메시지, pub/sub, service/action mock roundtrip | tests/ros_contract_smoke.py |
-| D | 실제 팀원 기능 노드 입출력, launch, 단독 시험 | 각 담당 테스트 및 Handoff |
-| E | Gazebo 기반 실제 Nav2/추종 | sim 통합 구현 후 |
-| F | 실제 로봇 안전/성능 | 현장 승인 후 |
+| A | IDL/JSON/문서/엔드포인트 및 구조 이미지 | python3 scripts/check_interfaces.py |
+| B | 순수 FSM, 거리/좌표·시간·ID guard, 실패 래치 | python3 -m unittest discover -s tests -v |
+| C | ROS 생성 타입, fake Topic/Service/Nav2 mock Action 2회 | ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST python3 tests/ros_contract_smoke.py |
+| D | 실제 기능 개별 구현 및 입력/출력 어댑터 | 담당자 Handoff 및 단위/재현 로그 |
+| E | Gazebo 전체 기능 및 실패·충돌 회피 | 별도 sim 통합 후 |
+| F | 실물 성능 및 안전 | 현장 승인, 실제 센서/TF/통신/정지 장치 검증 후 |
 
-A/B PASS는 C~F의 성공을 의미하지 않는다. fake FSM은 상태 전이, ROS smoke는 격리 계약 통신만 검증한다.
-현재 실물/시뮬레이션 구동은 비활성.
-
-## 케이스
-| ID | 시나리오 | 기대 결과 |
-|---|---|---|
-| T01 | normal | DONE |
-| T02 | target_loss | LOST_HOLD 후 유효한 재탐지, DONE |
-| T03 | nav_failure | STOPPED |
-| T04 | persistent_loss | STOPPED |
-| T05 | stop/reset | stop 래치, reset -> CHECKING |
-| T06 | invalid frame/NaN/stale | 관측 불허 |
-| T07 | ROS mock 계약 | 유효 메시지 왕복, 잘못된 값 무효, svc/action 결과 |
-| T08 | 실제 외부 map 교정 | 기준점 오차 기록 |
-| T09 | 실제 장애물 회피 | 접근 목표 도달 또는 안전 정지 |
-| T10 | 실제 대상 상실/통신 중단 | 제어권 만료/정지 |
-| T11 | 실제 NAV->FOLLOW 전환 | 기존 Action 종료 + 실제 정지 + 후보 독점 |
-| T12 | 목표 거리 유지 | 실제 정지 후 DONE |
+| 케이스 | 기대 |
+|---|---|
+| normal | 두 Goal을 순서대로 가정 → VERIFY → DONE |
+| already_in_range | 2차 이동 생략, 반드시 새 최종 검증 |
+| local_failure / local_timeout | STOPPED |
+| global_nav_failure / precise_nav_failure | STOPPED |
+| stop_timeout | 정지 확인 전 다음 단계 금지, STOPPED |
+| verification_failure | STOPPED, 자동 반복 금지 |
+| STOP / RESET | STOP 래치 및 새 사전 점검 |
+| stale/invalid/NaN/미래 stamp | 관측/permit 무효 |
+| 잘못된 motion_id | 이전 Goal 허가 거부 |
+| ROS smoke | 독립 어댑터 실패 응답, 메시지 roundtrip, 순차 Nav2 mock 2개 |
+| 실제 교정 | 기준점/미사용 검증점 map 오차 기록 |
+| 실제 OAK-D | RGB-D/TF 일치, 거리/방향 오차·유효 거리, 새 관측 |
+| 실제 Nav2 | 1차/2차 접근 거리·각도·도달 오차, 실제 정지 후 재인식 |
+| 무선 통신 이상 | 안전 정지, 장애물/센서 오류, PC 연결 끊김 및 robot command timeout |
+| 처리 성능 | PC CPU/RAM, topic bw/hz, 지연, 추론 시간, Costmap 주기 |
 
 ```bash
 python3 scripts/check_interfaces.py
 python3 -m unittest discover -s tests -v
-python3 -m compileall -q src
-# ROS Jazzy에서:
+python3 -m compileall -q src tests
+# ROS Jazzy:
 colcon build --symlink-install --packages-up-to rc_control rc_vision rc_navigation rc_bringup
 source install/local_setup.bash
 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST python3 tests/ros_contract_smoke.py
 ```
-Fake launch 실행·정지·reset 방법은 README 참조. 실제 팀원 기능이 붙으면 새 노드의 발행/구독 QoS 및
-message stamp/valid bit를 ros2 topic info -v와 재현 데이터로 검사한다.
-각 PR은 실제 테스트 명령과 환경, PASS/FAIL/SKIP, 로그 증거, 알려진 조건/실패를 남긴다.
-CI/정적 검사는 외부 장비 및 동적 remap과 코드의 모든 안전 경로를 보증하지 않는다.
+
+A/B 성공은 C~F 성공이 아니다. 통합 담당자는 실제 실행 환경·PASS/FAIL/SKIP 및 사유를 기록한다.
+Fake/contract run은 실물 명령을 생성하지 않는다. real/sim 모드는 아직 비활성.

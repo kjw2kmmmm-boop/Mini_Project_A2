@@ -14,12 +14,10 @@ from rclpy.qos import QoSProfile, qos_profile_sensor_data
 from sensor_msgs.msg import Image
 from nav2_msgs.action import NavigateToPose
 from rc_interfaces.msg import TargetMap, TargetRelative, MissionStatus, MotionPermit
-from rc_interfaces.srv import ComputeApproach
-from rc_interfaces.action import FollowTarget
+from rc_interfaces.srv import ComputeApproach, ObserveLocal
 from rc_vision.webcam_node import WebcamNode
 from rc_vision.oakd_node import OakdNode
 from rc_navigation.navigation_node import NavigationTemplate
-from rc_navigation.follower_node import FollowerTemplate
 
 def wait(executor, predicate, label, seconds=8.0):
     deadline = time.monotonic() + seconds
@@ -39,7 +37,7 @@ def main():
     nodes = []
     mock_servers = []
     try:
-        for cls in (WebcamNode, OakdNode, NavigationTemplate, FollowerTemplate):
+        for cls in (WebcamNode, OakdNode, NavigationTemplate):
             node = cls()
             nodes.append(node)
             executor.add_node(node)
@@ -51,8 +49,6 @@ def main():
         subs = [
             tester.create_subscription(TargetMap, '/rc_car/fake/global_goal',
                                        lambda m: messages.update(global_goal=m), qos),
-            tester.create_subscription(TargetRelative, '/rc_car/fake/local_target',
-                                       lambda m: messages.update(local_target=m), qos),
         ]
         image_pub = tester.create_publisher(Image, '/rc_car/fake/test/image', qos_profile_sensor_data)
         wait(executor, lambda: image_pub.get_subscription_count() >= 2, 'image subscribers')
@@ -61,16 +57,13 @@ def main():
         image.header.frame_id = 'fake_camera'
         # Template intentionally does not consume image pixels or use real sensors.
         deadline = time.monotonic() + 8
-        while len(messages) < 2 and time.monotonic() < deadline:
+        while (not messages or nodes[1].latest_rgb_stamp is None) and time.monotonic() < deadline:
             image_pub.publish(image)
             executor.spin_once(timeout_sec=.1)
-        assert len(messages) == 2, 'fake image observation did not reach both templates'
+        assert 'global_goal' in messages and nodes[1].latest_rgb_stamp is not None
         assert not messages['global_goal'].detected and not messages['global_goal'].position_valid
-        assert not messages['local_target'].detected and not messages['local_target'].distance_valid
         assert messages['global_goal'].header.frame_id == 'map'
-        assert messages['local_target'].header.frame_id == 'base_link'
         assert messages['global_goal'].header.stamp == image.header.stamp
-        assert messages['local_target'].header.stamp == image.header.stamp
 
         # Actual new ROS message types roundtrip (mock only).
         for typ, name in ((MissionStatus, 'status'), (MotionPermit, 'permit')):
@@ -82,9 +75,11 @@ def main():
             msg = typ()
             msg.header.stamp = tester.get_clock().now().to_msg()
             msg.mission_id = 'mock-A'
+            msg.motion_id = 'mock-global'
             pub.publish(msg)
             wait(executor, lambda: 'msg' in out, name+' roundtrip')
             assert out['msg'].mission_id == 'mock-A'
+            assert out['msg'].motion_id == 'mock-global'
             tester.destroy_subscription(sub)
             tester.destroy_publisher(pub)
 
@@ -93,51 +88,91 @@ def main():
         response = get_future(executor, client.call_async(ComputeApproach.Request()), 'approach result')
         assert not response.success and response.error_code == 'UNIMPLEMENTED'
 
-        action = ActionClient(tester, FollowTarget, '/rc_car/fake/follow_target')
-        wait(executor, action.server_is_ready, 'follower action ready')
-        goal = FollowTarget.Goal()
-        goal.mission_id = 'mock-A'
-        goal.target_distance_m = .5
-        handle = get_future(executor, action.send_goal_async(goal), 'follower template rejection')
-        assert not handle.accepted
-        action.destroy()
+        local = tester.create_client(ObserveLocal, '/rc_car/fake/vision/observe_local')
+        wait(executor, local.service_is_ready, 'observe service ready')
+        for phase in ('ACQUIRE', 'VERIFY'):
+            request = ObserveLocal.Request()
+            request.mission_id = 'mock-A'
+            request.phase = phase
+            request.not_before = image.header.stamp
+            response = get_future(executor, local.call_async(request), 'observe '+phase)
+            assert not response.success and response.error_code == 'UNIMPLEMENTED'
+            assert response.mission_id == request.mission_id and response.phase == phase
+            assert not response.target.detected and not response.target.distance_valid
+            assert response.target.header.frame_id == 'base_link'
+            assert response.target.header.stamp == image.header.stamp
 
-        # Positive Action transport with a synthetic provider in test namespace only.
-        def follow_mock(handle):
-            feedback = FollowTarget.Feedback()
-            feedback.target_detected = True
-            feedback.distance_valid = True
-            feedback.current_distance_m = .5
-            feedback.tracking_state = 'FINISHING'
-            handle.publish_feedback(feedback)
-            result = FollowTarget.Result()
-            result.success = True
-            result.final_distance_valid = True
-            result.final_distance_m = .5
-            result.message = 'MOCK ONLY; no real stop evidence'
-            handle.succeed()
-            return result
+        bad = ObserveLocal.Request()
+        rejected = get_future(executor, local.call_async(bad), 'invalid observe request')
+        assert not rejected.success and rejected.error_code == 'INVALID_INPUT'
+        stale = ObserveLocal.Request()
+        stale.mission_id = 'mock-A'
+        stale.phase = 'ACQUIRE'
+        stale.not_before.sec = image.header.stamp.sec + 1
+        stale_response = get_future(executor, local.call_async(stale), 'stale observe request')
+        assert not stale_response.success and stale_response.error_code == 'STALE_DATA'
 
+        # Positive service roundtrips on separate mock endpoints (no sensor/geometry evidence).
+        def local_mock(request, response):
+            response.mission_id = request.mission_id
+            response.phase = request.phase
+            response.success = True
+            response.target.header.frame_id = 'base_link'
+            response.target.header.stamp = request.not_before
+            response.target.detected = response.target.distance_valid = True
+            response.target.confidence = .9
+            response.target.distance_m = .5
+            return response
+
+        def approach_mock(request, response):
+            response.success = True
+            response.approach_pose.header = request.robot_pose.header
+            response.approach_pose.pose.orientation.w = 1.
+            response.message = request.phase
+            return response
+
+        tester.create_service(ObserveLocal, '/rc_car/fake/test/observe', local_mock)
+        tester.create_service(ComputeApproach, '/rc_car/fake/test/approach', approach_mock)
+        mock_local = tester.create_client(ObserveLocal, '/rc_car/fake/test/observe')
+        mock_plan = tester.create_client(ComputeApproach, '/rc_car/fake/test/approach')
+        wait(executor, mock_local.service_is_ready, 'mock observe ready')
+        wait(executor, mock_plan.service_is_ready, 'mock approach ready')
+        for phase in ('ACQUIRE', 'VERIFY'):
+            request = ObserveLocal.Request()
+            request.mission_id = 'mock-A'
+            request.phase = phase
+            request.not_before = image.header.stamp
+            response = get_future(executor, mock_local.call_async(request), 'mock '+phase)
+            assert response.success and response.phase == phase and response.target.distance_valid
+        for phase in ('GLOBAL', 'PRECISE'):
+            request = ComputeApproach.Request()
+            request.mission_id = 'mock-A'
+            request.phase = phase
+            request.robot_pose.header.frame_id = 'map'
+            response = get_future(executor, mock_plan.call_async(request), 'mock '+phase)
+            assert response.success and response.message == phase
+            assert response.approach_pose.header.frame_id == 'map'
+
+        # Positive transport only: sequential standard Nav2 mock goals, not hardware.
         def nav_mock(handle):
             handle.succeed()
             return NavigateToPose.Result()
 
-        for typ, path, callback, request in (
-            (FollowTarget, '/rc_car/fake/test/follow', follow_mock, goal),
-            (NavigateToPose, '/rc_car/fake/test/nav', nav_mock, NavigateToPose.Goal()),
-        ):
-            server = ActionServer(tester, typ, path, execute_callback=callback)
-            mock_servers.append(server)
-            client = ActionClient(tester, typ, path)
-            wait(executor, client.server_is_ready, 'mock action ready '+path)
-            handle = get_future(executor, client.send_goal_async(request), 'mock goal '+path)
+        path = '/rc_car/fake/test/nav'
+        server = ActionServer(tester, NavigateToPose, path, execute_callback=nav_mock)
+        mock_servers.append(server)
+        nav = ActionClient(tester, NavigateToPose, path)
+        wait(executor, nav.server_is_ready, 'mock action ready')
+        from action_msgs.msg import GoalStatus
+        for stage in ('GLOBAL', 'PRECISE'):
+            goal = NavigateToPose.Goal()
+            goal.pose.header.frame_id = 'map'
+            goal.pose.pose.orientation.w = 1.0
+            handle = get_future(executor, nav.send_goal_async(goal), stage+' mock goal')
             assert handle.accepted
-            result = get_future(executor, handle.get_result_async(), 'mock result '+path)
-            from action_msgs.msg import GoalStatus
+            result = get_future(executor, handle.get_result_async(), stage+' mock result')
             assert result.status == GoalStatus.STATUS_SUCCEEDED
-            if typ is FollowTarget:
-                assert result.result.success and result.result.final_distance_valid
-            client.destroy()
+        nav.destroy()
         print('PASS: isolated ROS Topic, Service, Action transport, fail-closed templates and mock result')
         print('No Nav2 hardware server, real sensor, velocity output or physical stop tested')
     finally:

@@ -1,4 +1,6 @@
 string mission_id
+# GLOBAL or PRECISE; target is a frozen map-frame snapshot.
+string phase
 rc_interfaces/TargetMap target
 geometry_msgs/PoseStamped robot_pose
 float32 approach_offset_m

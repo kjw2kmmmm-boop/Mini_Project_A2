@@ -4,7 +4,7 @@
 |---|---|
 | OS, ROS, Python | Ubuntu 24.04, ROS 2 Jazzy, Python 3.12 |
 | 시뮬레이션 | Gazebo Harmonic (별도 설치; 현재 real/sim Launch 비활성) |
-| PC간 DDS | ROS_DOMAIN_ID/RMW/namespace 팀 합의; 실제 TurtleBot4 설정 확인 |
+| PC ↔ TurtleBot4 DDS | ROS_DOMAIN_ID/RMW/namespace 팀 합의; 실제 TurtleBot4 설정 확인 |
 | fake/contract | ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST, 별도 DOMAIN ID 권장 |
 | 모델 및 보정 | 파일 경로/버전/checksum을 HANDOFF에 적고 실제 raw 영상/키/가중치 커밋 금지 |
 
@@ -24,12 +24,24 @@ ros2 pkg prefix rc_interfaces
 requirements.txt는 확정 Vision deps가 아직 없음을 표시한다. 각 담당자는 사용한 버전을 문서/의존성에 반영.
 venv와 rclpy 호환을 확인하고 Ubuntu 시스템 Python을 덮어쓰지 않는다.
 
+## 실행 위치와 사전 확인
+USER PC: YOLO·좌표 변환·관제·SLAM Toolbox(지도 생성 시) 또는 Map Server/AMCL(운용 시)·Nav2·RViz.
+TurtleBot4: 기존 Raspberry Pi 센서/로봇 bringup, OAK-D RGB/Depth/CameraInfo, LiDAR, odometry/TF, Create3 구동.
+실제 PC↔로봇 namespace/ROS_DOMAIN_ID/RMW/Discovery 설정을 팀과 확인한다.
+PC에서 원격 scan/odom/TF/카메라 데이터 수신 및 timestamp 정합을 확인한다.
+map→odom TF 작성자를 중복 실행하지 않으며, 최신 로봇 Jazzy와 PC 배포판 일치 확인.
+기존 지도/실제 Nav2 설정 및 안전 기능 통합은 담당자 구현/검증 전까지 비활성.
+RGB-D 대역폭과 CPU/RAM, 카메라 모델 처리 시간을 측정해 필요한 영상만 처리/전송한다.
+
 실제 센서 토픽/TF, domain, RMW, stamped 명령 설정, OAK-D depth 및 camera_info 확인:
 ```bash
 ros2 topic list -t
 ros2 topic info /cmd_vel -v
+# 실제로 확인한 센서 토픽의 주기/대역폭: ros2 topic hz <topic>, ros2 topic bw <topic>
 ros2 action list -t
 ros2 run tf2_ros tf2_echo map base_link
 ```
 위 명령은 로봇 환경의 실제 namespace에 맞춰 조정한다.
 실물 연결 전 별도 현장 위험성 평가, 안전 정지/물리 E-stop 및 작업자 감독 확인.
+
+공식 참고: [TurtleBot4 software overview](https://turtlebot.github.io/turtlebot4-user-manual/software/overview.html), [Navigation](https://turtlebot.github.io/turtlebot4-user-manual/tutorials/navigation.html).

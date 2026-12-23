@@ -1,5 +1,6 @@
 std_msgs/Header header
 string mission_id
+string motion_id
 string state
 string requested_mode
 string control_mode

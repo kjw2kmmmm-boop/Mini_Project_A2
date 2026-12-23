@@ -11,7 +11,7 @@
 ```bash
 git status --short --branch
 git fetch origin
-git rev-parse origin/Mini_Project_A2
+git rev-parse origin/Mini_Project
 # 같은 저장소의 기능 브랜치일 때
 git log --oneline --decorate origin/<source-branch>
 git diff --stat <base-sha>...<source-sha>
@@ -51,7 +51,7 @@ ROS 환경이나 카메라/모델이 없으면 해당 항목은 SKIP(사유)으�
 실물과 sim launch 활성화는 separate supervised approval 및 검증 필요.
 
 ## 5. PR / 병합
-- PR target은 합의된 통합 기준 (초기 후보 Mini_Project_A2, 이후 통합 담당자 승인 기준).
+- PR target은 합의된 통합 기준 (초기 기준 Mini_Project, 이후 통합 담당자 승인 기준).
 - Source SHA, base SHA, 변경 파일, 입출력 매핑, 실제 실행/재현 명령, PASS/FAIL/SKIP, 미확정 값을 제출.
 - CI와 담당자 검토 후 한 파트씩 squash merge; 다른 기능은 새 기준에서 재검증.
 - 공통 계약이 바뀌면 생산자·소비자·IDL/JSON·테스트·문서 전체를 같은 PR로 변경하고 공지.

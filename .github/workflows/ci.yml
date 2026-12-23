@@ -2,7 +2,7 @@ name: integration-contract-ci
 on:
   pull_request:
   push:
-    branches: [Mini_Project_A2, main]
+    branches: [Mini_Project, Mini_Project_A2, main]
 jobs:
   offline-tests:
     runs-on: ubuntu-latest

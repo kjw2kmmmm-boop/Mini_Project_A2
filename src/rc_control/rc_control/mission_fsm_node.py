@@ -9,14 +9,17 @@ from std_srvs.srv import Trigger
 
 from .states import MissionFSM, State
 
+GLOBAL = ['valid_external', 'global_goal_accepted', 'global_nav_succeeded', 'stop_confirmed']
+PRECISE = ['valid_local', 'precise_goal_accepted', 'precise_nav_succeeded', 'stop_confirmed']
 SCENARIOS = {
-    'normal': ['valid_external', 'nav_succeeded', 'valid_local',
-               'distance_reached', 'stop_confirmed'],
-    'target_loss': ['valid_external', 'nav_succeeded', 'valid_local',
-                    'target_lost', 'valid_local', 'distance_reached', 'stop_confirmed'],
-    'nav_failure': ['valid_external', 'nav_failed'],
-    'persistent_loss': ['valid_external', 'nav_succeeded', 'valid_local',
-                        'target_lost', 'timeout'],
+    'normal': GLOBAL + PRECISE + ['verify_passed'],
+    'already_in_range': GLOBAL + ['local_in_tolerance', 'verify_passed'],
+    'local_failure': GLOBAL + ['local_failed'],
+    'global_nav_failure': ['valid_external', 'global_goal_accepted', 'nav_failed'],
+    'precise_nav_failure': GLOBAL + ['valid_local', 'precise_goal_accepted', 'nav_failed'],
+    'verification_failure': GLOBAL + PRECISE + ['verify_failed'],
+    'local_timeout': GLOBAL + ['timeout'],
+    'stop_timeout': GLOBAL[:-1] + ['timeout'],
 }
 
 class FakeMissionNode(Node):
@@ -77,14 +80,9 @@ class FakeMissionNode(Node):
         msg.requested_mode = self.fsm.requested_mode
         msg.control_mode = 'STOP'
         msg.motion_allowed = False
-        msg.target_detected = self.fsm.state == State.FOLLOWING
-        msg.error_code = {
-            'STOP': 'STOP_REQUESTED',
-            'FAULT': 'INTERNAL_ERROR',
-            'TIMEOUT': 'TIMEOUT',
-            'NAV_FAILED': 'NAV_FAILED',
-            '': '',
-        }.get(self.fsm.error, 'INTERNAL_ERROR')
+        msg.motion_id = ''  # Fake events never own a live Nav2 goal.
+        msg.target_detected = False  # Synthetic events are not sensor evidence.
+        msg.error_code = self.fsm.error
         msg.message = 'FAKE ONLY; requested mode=' + self.fsm.requested_mode
         self.pub.publish(msg)
 

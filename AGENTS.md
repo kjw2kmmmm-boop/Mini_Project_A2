@@ -10,6 +10,10 @@ docs/HANDOFF_TEMPLATE.md, docs/CHANGELOG.md.
 현재 IDL은 src/rc_interfaces의 .msg/.srv/.action이 기준이다.
 문서/JSON/IDL 사이 충돌 발견 시 작업을 멈추고 통합 담당자에게 보고한다.
 
+## 현재 통합 기준
+- Mini_Project: v0.3 PC 중심 2단계 접근. 외부 및 OAK-D 비전, 관제, SLAM/AMCL/Nav2를 PC에 배치한다.
+- OAK-D 재인식은 정지 뒤 ObserveLocal, 이동은 같은 Nav2 Action의 순차 Goal; 동적 실시간 추종은 범위 밖.
+
 ## 작업 범위
 - 기능 브랜치의 정확한 URL, ref, commit SHA, 통합 기준 commit SHA와 담당 영역을 확인한다.
 - 소스 브랜치는 참조용이다. 공통 기준에서 새 작업 브랜치를 만들고 필요한 파일만 이전한다.
@@ -26,9 +30,9 @@ docs/HANDOFF_TEMPLATE.md, docs/CHANGELOG.md.
 
 ## 안전 및 데이터
 - 진짜 로봇 주행은 별도 현장 승인, 센서/TF/통신, 물리 정지 수단, watchdog과 제어권 검증 이후.
-- 비전 노드는 속도를 발행하지 않는다. 주행 후보와 추종 후보는 계약된 전용 속도 토픽만 사용한다.
-- 최종 /cmd_vel은 안전 경로의 한 발행자만 소유한다. 모드 전환 전 기존 Action 종료 및 실제 정지를 확인한다.
-- 오래된 stamp, NaN, TF 실패, 카메라/거리 무효, 관제 lease 만료는 이동 금지/정지.
+- 비전 노드는 속도를 발행하지 않는다. Nav2 후보는 계약된 전용 속도 토픽만 사용한다.
+- 최종 /cmd_vel은 안전 경로의 한 발행자만 소유한다. 두 접근 Goal 사이에는 기존 Action 종료 및 실제 정지를 확인한다.
+- 오래된 stamp, NaN, TF 실패, 카메라/거리 무효, 관제 lease 만료 또는 motion_id 불일치는 이동 금지/정지.
 - 교정값, 하드웨어 namespace, 센서 타입과 주기, 실제 장비 검증 결과를 추측하지 않는다.
 - fake/contract 테스트는 /rc_car/fake/*와 LOCALHOST에서 진행한다. real/sim Launch는 비활성이다.
 

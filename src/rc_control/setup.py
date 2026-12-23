@@ -12,5 +12,6 @@ setup(
     description='Fake mission FSM scaffold', license='MIT',
     entry_points={'console_scripts': [
         'mission_fsm_node = rc_control.mission_fsm_node:main',
+        'velocity_mux_node = rc_control.velocity_mux_node:main',
     ]},
 )

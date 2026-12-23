@@ -19,12 +19,11 @@ setup(
     zip_safe=True,
     maintainer='rokey_a2',
     maintainer_email='todo@todo.com',
-    description='Navigation and RC car following package for TurtleBot4',
+    description='Two-stage approach planning and Nav2 configuration for TurtleBot4',
     license='MIT',
     entry_points={
         'console_scripts': [
             'navigation_node = rc_navigation.navigation_node:main',
-            'follower_node = rc_navigation.follower_node:main',
         ],
     },
 )

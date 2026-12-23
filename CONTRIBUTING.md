@@ -13,7 +13,7 @@
 |---|---|
 | 통합 | src/rc_interfaces, rc_control, rc_bringup, docs, tests, .github |
 | 비전 | src/rc_vision |
-| 자율주행/추종 | src/rc_navigation (각 담당 파일 구분) |
+| 자율주행/정밀 접근 | src/rc_navigation (각 담당 파일 구분) |
 | 부가 기능 | src/turtlebot4_beep |
 
 커밋: feat(scope): description / fix(scope): description / docs: description.

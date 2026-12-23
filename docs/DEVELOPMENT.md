@@ -1,76 +1,68 @@
-# 담당자별 개발 가이드
+# 담당자별 모듈 개발 가이드 — v0.3
 
-통합 기준은 AGENTS.md와 INTERFACES.md다. 각 파트 알고리즘을 ROS wrapper에서 분리한다.
-Vision/Navigation wrapper는 처음에는 fail-closed이며 실제 알고리즘 구현은 담당자의 작업이다.
+모든 주 계산은 USER PC에서 실행한다. 로봇 내부의 기본 센서·통신·구동 드라이버는 유지한다.
+각 기능은 독립 실행·단위 검증 가능해야 하며 실제 모델/교정/Costmap/제어는 팀원 구현 범위다.
 
-| 담당 | 수정 범위 | 입력 | 출력 | 검증 |
-|---|---|---|---|---|
-| 외부 비전 | rc_vision/webcam_node.py, detector.py 및 외부 보정 | BGR 또는 기존 검출 결과 | TargetMap | 검출, 교정 기준점 오차, invalid/stale |
-| 자체 비전 | rc_vision/oakd_node.py 및 OAK-D 알고리즘 | RGB+동기 depth+camera_info/TF | TargetRelative | 검출, 방향 부호, 거리 오차/유효성 |
-| 자율주행 | rc_navigation/navigation_node.py, approach_goal.py, config/maps | ComputeApproach 요청 및 Nav2 설정 | 검증 접근 자세, Nav2 후보 속도 | map/TF, Costmap, Goal 도달 및 장애물 회피 |
-| 추종 | rc_navigation/follower_node.py 및 추종 알고리즘 | FollowTarget goal, TargetRelative | Feedback/Result, 전용 속도 후보 | 목표거리, 상실, 취소, 좌우 방향 |
-| 통합 | rc_control, rc_interfaces, rc_bringup, docs/tests | 각 파트 계약 | FSM/permit/단일 안전 경로 | stale/stop/lease/mode, fake/실기능 |
-| 경고음 | turtlebot4_beep | 승인된 로봇 namespace 및 상태 | audio | namespace 확인, stop 경로 비간섭 |
+| 담당 | Core / Node | 입력 및 출력 | 합격 근거 |
+|---|---|---|---|
+| 외부 비전 | detector.py, coordinate_transform.py, webcam_node.py | RGB → TargetMap(map) | 모델 검증, 기준점/교정 RMSE, invalid/stale |
+| 로봇 비전 | detector.py, coordinate_transform.py, oakd_node.py | RGB-D/CameraInfo/TF → ObserveLocal의 TargetRelative | RGB-depth 정합, 거리/각도 오차, ACQUIRE와 VERIFY 새 관측 |
+| 자율주행 | approach_goal.py, navigation_node.py, config/maps | ComputeApproach GLOBAL/PRECISE → 검증 pose, Nav2 후보 | map/TF/Costmap/footprint, 도달·회피·최종 오차 |
+| 관제/안전 | states.py, contracts.py, mission_fsm_node.py, velocity_mux_node.py | 관측·서비스·Action → 상태/permit | 순차 Goal, 실제 정지 barrier, ID/lease/timeout/최종 검증 |
+| 통합 | rc_interfaces, rc_bringup, docs/tests | 동일 계약/환경 설정 | 단위→ROS mock→실물 승인 |
+| 부가음 | turtlebot4_beep | 승인 namespace/상태 → audio | 안전 경로 비간섭 |
 
-## 단위 모듈 구현 규칙 (필수)
+## 1. 단위 모듈 구현 규칙
+![Modular workflow](images/module_workflow.svg)
+- 알고리즘(Core)은 ROS 비의존 함수/클래스로 분리한다. Node는 pub/sub/Service/Action/메시지 변환을 담당한다.
+- 현재 rc_vision의 webcam/oakd, rc_navigation의 접근 계산, rc_control의 FSM/안전 모듈 경계를 유지한다.
+  하나의 거대 노드에 비전·제어·관제를 합치지 않는다.
+- 필요하면 webcam_calibration.py, oakd_measurement.py, local_goal_transform.py, nav_client.py 같은 내부 모듈을 추가한다
+  (파일명 예시, 현재 구현된 파일 아님). 다른 파트 내부 구현 직접 import 금지.
+- 센서·모델/교정·지도·속도·거리·topic/namespace는 합의된 YAML/parameter로 관리한다.
+- ROS 노드는 독립 console_script, package.xml/setup.py 의존성, 설치 경로/launch를 함께 관리한다.
+- Core 단위 테스트 → LOCALHOST mock ROS 입출력 시험 → 계약 검사 → 통합 PR, 실기능 근거 별도.
 
-- **단일 책임**: 외부 웹캠 검출·교정, OAK-D 재탐지·거리 측정, 접근점 계산·Nav2 설정, 추종 제어, 미션 관제는 각 담당 모듈에 둔다. 하나의 큰 `main.py`/노드에 모든 기능을 넣지 않는다.
-- **Core / ROS 어댑터 분리**: 기존 알고리즘은 가급적 ROS에 의존하지 않는 함수/클래스로 유지한다. Node는 센서 변환, 메시지 조립/검증, pub/sub, Service/Action 콜백만 담당한다. ROS를 켜지 않고 핵심 계산을 테스트할 수 있어야 한다.
-- **현재 패키지 경계 유지**: `rc_vision`은 webcam/oakd 별도 실행점, `rc_navigation`은 navigation/follower 별도 실행점을 사용한다. 공유 helper가 필요한 경우 합의된 함수 계약으로 분리한다. 다른 담당자의 구현 직접 import 금지 및 공유 파일 수정 범위 사전 합의.
-- **새 코드 배치 예시(제안)**: OAK-D 측정 로직이 커지면 `rc_vision/oakd_measurement.py`, 추종 계산 로직이 커지면 `rc_navigation/follow_controller.py` 같은 별도 내부 모듈을 추가하고 담당 Node에서 호출한다. 해당 예시 파일은 현재 제공되지 않으며 이름·세부 설계는 담당자가 정한다.
-- **실행 및 설정**: 각 ROS 노드는 독립 실행 가능한 console_scripts와 필요한 YAML/ROS parameters를 갖는다. 모든 기능을 실행하는 shell/launch에 알고리즘을 넣지 않는다. `rc_bringup`은 검증된 노드·환경·remap 조합을 담당한다.
-- **통신 경계**: 노드 간 데이터·명령은 `rc_interfaces` 및 계약된 표준 메시지를 사용한다. 관제가 Action 생명주기와 이동 허가를 관리한다. 추종/Nav2는 전용 후보 속도만 출력하며 비전은 속도 출력 금지.
-
-### 기능별 검증 절차
-
-| 검증 단계 | 담당자 작업 | 제출 근거 |
-|---|---|---|
-| Core 단위 | 정상 입력·경계값·무효 데이터·실패 조건을 독립 검증 | 담당 모듈별 단위 테스트 및 결과 |
-| ROS 노드 단독 | LOCALHOST와 격리 namespace에서 mock 입력/응답을 사용 | 실행 명령, 실제 입력/출력 및 오류 로그 |
-| 계약 | Topic/Service/Action 타입·QoS·frame·stamp·단위 비교 | 인터페이스 검사와 ROS 통신 시험 결과 |
-| 통합 PR | 승인된 기준 SHA에서 담당 파일만 수정, 한 기능씩 통합 | Handoff, 변경 파일, PASS/FAIL/SKIP |
-
-현재 `tests/test_fsm.py`와 `tests/test_contracts.py`는 공통 FSM·validator 및 접근 후보 기하, 계약을 검사한다. 실제 검출·교정·추종 알고리즘 단위 테스트와 실기능 검증은 팀원 구현 시 추가해야 한다. 테스트 파일은 기능별로 구분한다(예: `test_webcam.py`, `test_oakd.py`, `test_navigation.py`, `test_follower.py`; 예시이며 현재 존재하지 않음). Fake/무동작 템플릿 또는 ROS mock 성공은 실제 기능 성공으로 기록하지 않는다.
-
-## 외부 비전
-detector.detect(image) 예시는 기존 함수에 연결할 내부 슬롯이다. image는 구현자가 선택한 영상 표현;
-ROS sensor_msgs/Image를 OpenCV BGR로 변환했다면 encoding과 변환 방법을 전달 문서에 명시한다.
-Detection.confidence, center_u/v는 내부 결과며 직접 global_goal로 전송하지 않는다.
-coordinate_transform.pixel_to_map에서 검증된 보정 설정을 사용한다. ROS wrapper에서 TargetMap 조립.
-현재 webcam_node는 입력 토픽을 지정해야 기동하고 모든 관측을 invalid로 발행하는 안전 템플릿이다.
-담당자는 입력을 연결하고 실패 응답, header 유지, finite 검사를 포함한 유효 결과 변환을 구현한다.
+## 2. 외부 비전 (PC)
+- camera driver에서 RGB를 받고 detection model이 RC Car를 찾는다. detector.Detection은 내부값이다.
+- 바닥 대표점과 calibration으로 실제 map 좌표 변환; TargetMap에서 stamp, frame, valid flag를 보존.
+- 실제 보정/가중치는 팀원이 제공해야 한다. 템플릿은 검출하지 않는다.
 ```bash
-ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST ros2 run rc_vision webcam_node --ros-args -p image_topic:=/test/image
+ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST ros2 run rc_vision webcam_node --ros-args -p image_topic:=/rc_car/fake/test/webcam_rgb
 ```
 
-## 자체 비전
-oakd_node는 단일 이미지 입력에서 방향/거리 무효 메시지만 발행하는 기본 템플릿이다.
-실제 구현 시 동기화 RGB/Depth/CameraInfo, 시간에 맞는 TF, 보정, 거리계산을 추가하고
-base_link 기준 TargetRelative를 생성한다. 현재 dtype/토픽/Depth 존재 여부는 실제 환경에서 확인한다.
+## 3. 로봇 자체 카메라 비전 (PC 추론)
+- Raspberry Pi OAK-D 드라이버의 RGB + 대응 Depth + CameraInfo를 PC로 받는다.
+- 실제 요청 ACQUIRE/VERIFY에 맞는 새 동기 프레임과 TF로 bearing/distance를 계산한다.
+- 카메라 축과 base_link 축 차이를 명시하고 카메라 중심이 아닌 base_link 기준 거리로 통일.
+- 현재 oakd_node는 RGB stamp만 기억하며 ObserveLocal 서비스에서 실패 반환. 동기화/모델/교정은 미구현.
 ```bash
-ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST ros2 run rc_vision oakd_node --ros-args -p image_topic:=/test/image
+ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST ros2 run rc_vision oakd_node --ros-args -p image_topic:=/rc_car/fake/test/oakd_rgb
 ```
-템플릿은 기본 fake namespace이며 실제 계약으로 연결하려면 검토된 Launch의 remap/parameter와
-별도 테스트가 필요하다. 두 노드 모두 구동 명령 없음. 기존 템플릿과 실제 공급자를 동시에 켜지 않는다.
+실제 영상은 계속 전송할 필요가 있는지 시험하고 정지 구간에 맞춰 사용한다. OAK-D 가속 전환은 2차 최적화.
 
-## 자율주행
-지도 생성(SLAM Toolbox), 위치추정(AMCL), Nav2 파라미터/Costmap은 주행 파트 소유.
-geometry helper는 후보만 계산하므로 collision/footprint 검사 후 ComputeApproach success.
-navigation_node는 격리 서비스에서 실패 반환만 하는 시작점. Nav2 Action Client는 관제가 소유.
+## 4. 자율주행 (PC)
+- SLAM은 지도 생성/저장 단계에서 실행한다. 운용은 저장 지도, AMCL, Nav2를 권장.
+- 접근점 기하는 후보 생성만 제공한다. relative_to_map_xy는 시간 정합된 TF-derived pose를 받은 순수 helper.
+- 실제 ComputeApproach 담당자는 Costmap/footprint/도달 가능성과 안전한 자세를 검증한 후 success 반환.
+- Nav2 Action Client 생명주기는 관제 소유. 첫 Goal 종결 및 실제 정지 확인 후 둘째 Goal 수락.
+- 최종 거리/각도 요구가 일반 Nav2로 충족 가능한지 실측하고 과도한 근접·후진 금지.
 ```bash
 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST ros2 run rc_navigation navigation_node
 ```
 
-## 추종
-follower_node는 격리 FollowTarget Action Server 틀. 현재 모든 Goal을 REJECT하며 속도 발행 없음.
-실제 알고리즘을 붙일 때 Goal 검증, 최신 센서, Action feedback/cancel, timeout, 정지 확인과
-전용 후보 속도 topic을 구현한다. 다른 Action의 Goal을 동시에 수락하지 않는다.
-```bash
-ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST ros2 run rc_navigation follower_node
-```
+## 5. 관제 및 통합 (PC)
+- 상태 머신은 합성 이벤트를 사용한 fake만 제공한다. 실제 goal 수락/종결/stop 확인, observation 응답 검증,
+  motion_id 생성, permit producer와 단일 gate, collision monitor는 별도 구현 필요.
+- 순수 guard는 시간, confidence, frame/유한값, mission+motion ID 일치 여부 확인. 실제 인증/안전 대체 금지.
+- motion 허가는 NAV_GLOBAL/NAV_PRECISE만; 실제 정지 확인 실패 또는 단계 실패 시 STOPPED.
+- VERIFY에서는 신규 거리/방향 검증과 정지 확인, 실패 시 오류 정지. 자동 반복 이동 금지.
+- `system.launch.py mode:=fake`는 상태 시연, `mode:=contract`는 독립 어댑터만 시작. 둘 다 실물 미연결.
+- real/sim은 별도 승인 후 구현. 공통 계약과 launch 변경은 보호 경로이고 통합 PR로 리뷰한다.
 
-## 설정·패키징
-기능 코드는 각 패키지 내부에, 이름 및 상호작용은 계약에, 설정은 YAML/ROS parameters에 둔다.
-새 python 실행점은 setup.py console_scripts, 파일은 data_files, ROS 의존성은 package.xml 등록.
-ROS 2에서는 동일 인터페이스 커밋으로 모든 PC 다시 빌드하고 overlay source 순서 확인.
-모델/교정/지도 파일이 필요한 경우 전달 양식에 경로, checksum 또는 버전, 생성/획득 절차 작성.
+## 6. 팀원 검증/인수인계
+- 담당자별 실행명령, 실제 topic/type/QoS/frame/주기/stamp, 모델 checksum, 교정 근거, 지도 기준, 테스트 결과를 기록.
+- 기능별 테스트 파일을 작성한다 (예: test_webcam.py/test_oakd.py/test_navigation.py).
+- PC CPU/RAM, 네트워크 지연/대역폭, 모델 처리 시간, Nav2 위치/방향 오차 및 stop 확인 지연을 측정.
+- OAK-D 추론/SLAM/Nav2 동시 처리 성능이 부족하면 스트림 주기·경량 모델·장치 배치를 재검토.
+- fake/계약 smoke 통과를 실제 비전·주행 성공으로 기록하지 않는다.

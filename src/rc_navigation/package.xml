@@ -3,7 +3,7 @@
 <package format="3">
   <name>rc_navigation</name>
   <version>0.0.1</version>
-  <description>Navigation and RC car following package for TurtleBot4</description>
+  <description>Two-stage approach planning and Nav2 configuration for TurtleBot4</description>
   <maintainer email="todo@todo.com">rokey_a2</maintainer>
   <license>MIT</license>
   <depend>rclpy</depend>

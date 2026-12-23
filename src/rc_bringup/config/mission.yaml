@@ -1,15 +1,30 @@
-# Development draft values. Not loaded by fake launch; no real motion enabled.
+# Draft only; not loaded by fake/contract launch. No physical safety values approved.
 mission:
-  target_distance_m: 0.50
-  approach_offset_m: 0.80
-  min_confidence: 0.60
-  detection_confirm_frames: 3
-  target_timeout_s: 0.50
-  reacquire_timeout_s: 15.0
-  permit_timeout_s: 0.30
-  cmd_vel_timeout_s: 0.30
-  goal_hold_s: 0.50
-  follow_max_linear_vel: 0.10
-  observation_rate_hz: 10.0
-  permit_rate_hz: 10.0
+  global_approach_offset_m: null
+  precise_approach_offset_m: null
+  min_safe_distance_m: null
+  final_distance_tolerance_m: null
+  final_bearing_tolerance_rad: null
+  min_confidence: null
+  observation_timeout_s: null
+  local_request_timeout_s: null
+  navigation_timeout_s: null
+  stop_timeout_s: null
+  permit_timeout_s: null
+  cmd_vel_timeout_s: null
   real_motion_enabled: false
+deployment:
+  application_host: user_pc
+  sensor_and_base_host: turtlebot4
+  # Populate with actual namespace and driver topics after inspection.
+  robot_namespace: null
+  webcam_rgb_topic: null
+  oakd_rgb_topic: null
+  oakd_aligned_depth_topic: null
+  oakd_camera_info_topic: null
+  scan_topic: null
+  odom_topic: null
+  final_cmd_vel_topic: null
+  map_yaml: null
+  webcam_calibration: null
+  model_weights: null

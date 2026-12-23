@@ -1,0 +1,11 @@
+# One-shot request after confirmed stop; ACQUIRE or VERIFY.
+string mission_id
+string phase
+builtin_interfaces/Time not_before
+---
+string mission_id
+string phase
+bool success
+rc_interfaces/TargetRelative target
+string error_code
+string message

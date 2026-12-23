@@ -1,39 +1,276 @@
 {
-  "version": "0.2.0-draft",
+  "version": "0.3.0-draft",
   "namespace": "/rc_car",
   "test_namespace": "/rc_car/fake",
-  "topic_qos": {"reliability": "RELIABLE", "durability": "VOLATILE", "history": "KEEP_LAST", "depth": 5},
+  "topic_qos": {
+    "reliability": "RELIABLE",
+    "durability": "VOLATILE",
+    "history": "KEEP_LAST",
+    "depth": 5
+  },
   "idl": {
-    "msg/TargetMap.msg": [["std_msgs/Header header", "bool detected", "bool position_valid", "float32 confidence", "geometry_msgs/Point position"]],
-    "msg/TargetRelative.msg": [["std_msgs/Header header", "bool detected", "bool distance_valid", "float32 confidence", "float32 bearing_rad", "float32 distance_m"]],
-    "msg/MissionStatus.msg": [["std_msgs/Header header", "string mission_id", "string state", "string requested_mode", "string control_mode", "bool target_detected", "bool motion_allowed", "string error_code", "string message"]],
-    "msg/MotionPermit.msg": [["std_msgs/Header header", "string mission_id", "string mode", "bool enabled"]],
-    "srv/ComputeApproach.srv": [["string mission_id", "rc_interfaces/TargetMap target", "geometry_msgs/PoseStamped robot_pose", "float32 approach_offset_m"], ["bool success", "geometry_msgs/PoseStamped approach_pose", "string error_code", "string message"]],
-    "action/FollowTarget.action": [["string mission_id", "float32 target_distance_m"], ["bool success", "string error_code", "string message", "bool final_distance_valid", "float32 final_distance_m"], ["bool target_detected", "bool distance_valid", "float32 current_distance_m", "float32 bearing_rad", "string tracking_state"]]
+    "msg/MissionStatus.msg": [
+      [
+        "std_msgs/Header header",
+        "string mission_id",
+        "string motion_id",
+        "string state",
+        "string requested_mode",
+        "string control_mode",
+        "bool target_detected",
+        "bool motion_allowed",
+        "string error_code",
+        "string message"
+      ]
+    ],
+    "msg/MotionPermit.msg": [
+      [
+        "std_msgs/Header header",
+        "string mission_id",
+        "string motion_id",
+        "string mode",
+        "bool enabled"
+      ]
+    ],
+    "msg/TargetMap.msg": [
+      [
+        "std_msgs/Header header",
+        "bool detected",
+        "bool position_valid",
+        "float32 confidence",
+        "geometry_msgs/Point position"
+      ]
+    ],
+    "msg/TargetRelative.msg": [
+      [
+        "std_msgs/Header header",
+        "bool detected",
+        "bool distance_valid",
+        "float32 confidence",
+        "float32 bearing_rad",
+        "float32 distance_m"
+      ]
+    ],
+    "srv/ComputeApproach.srv": [
+      [
+        "string mission_id",
+        "string phase",
+        "rc_interfaces/TargetMap target",
+        "geometry_msgs/PoseStamped robot_pose",
+        "float32 approach_offset_m"
+      ],
+      [
+        "bool success",
+        "geometry_msgs/PoseStamped approach_pose",
+        "string error_code",
+        "string message"
+      ]
+    ],
+    "srv/ObserveLocal.srv": [
+      [
+        "string mission_id",
+        "string phase",
+        "builtin_interfaces/Time not_before"
+      ],
+      [
+        "string mission_id",
+        "string phase",
+        "bool success",
+        "rc_interfaces/TargetRelative target",
+        "string error_code",
+        "string message"
+      ]
+    ]
   },
   "endpoints": [
-    {"kind":"topic","name":"/rc_car/global_goal","type":"rc_interfaces/msg/TargetMap","provider":"rc_vision/webcam_node","consumer":"rc_control","frame":"map"},
-    {"kind":"topic","name":"/rc_car/local_target","type":"rc_interfaces/msg/TargetRelative","provider":"rc_vision/oakd_node","consumer":"rc_navigation/follower_node;rc_control","frame":"base_link"},
-    {"kind":"topic","name":"/rc_car/control/status","type":"rc_interfaces/msg/MissionStatus","provider":"rc_control","consumer":"monitor"},
-    {"kind":"topic","name":"/rc_car/control/permit","type":"rc_interfaces/msg/MotionPermit","provider":"rc_control","consumer":"velocity_gate"},
-    {"kind":"topic","name":"/rc_car/cmd_vel/nav","type":"geometry_msgs/msg/TwistStamped","provider":"Nav2","consumer":"velocity_gate"},
-    {"kind":"topic","name":"/rc_car/cmd_vel/follow","type":"geometry_msgs/msg/TwistStamped","provider":"rc_navigation/follower_node","consumer":"velocity_gate"},
-    {"kind":"service","name":"/rc_car/navigation/compute_approach","type":"rc_interfaces/srv/ComputeApproach","provider":"rc_navigation/navigation_node","consumer":"rc_control"},
-    {"kind":"action","name":"/navigate_to_pose","type":"nav2_msgs/action/NavigateToPose","provider":"Nav2","consumer":"rc_control"},
-    {"kind":"action","name":"/rc_car/follow_target","type":"rc_interfaces/action/FollowTarget","provider":"rc_navigation/follower_node","consumer":"rc_control"},
-    {"kind":"service","name":"/rc_car/start","type":"std_srvs/srv/Trigger","provider":"rc_control","consumer":"operator"},
-    {"kind":"service","name":"/rc_car/stop","type":"std_srvs/srv/Trigger","provider":"rc_control","consumer":"operator"},
-    {"kind":"service","name":"/rc_car/reset","type":"std_srvs/srv/Trigger","provider":"rc_control","consumer":"operator"},
-    {"kind":"topic","name":"/cmd_vel","type":"geometry_msgs/msg/TwistStamped","provider":"final_safety_output","consumer":"robot"}
+    {
+      "kind": "topic",
+      "name": "/rc_car/global_goal",
+      "type": "rc_interfaces/msg/TargetMap",
+      "provider": "rc_vision/webcam_node",
+      "consumer": "rc_control",
+      "frame": "map"
+    },
+    {
+      "kind": "service",
+      "name": "/rc_car/vision/observe_local",
+      "type": "rc_interfaces/srv/ObserveLocal",
+      "provider": "rc_vision/oakd_node",
+      "consumer": "rc_control",
+      "frame": "base_link"
+    },
+    {
+      "kind": "topic",
+      "name": "/rc_car/control/status",
+      "type": "rc_interfaces/msg/MissionStatus",
+      "provider": "rc_control",
+      "consumer": "monitor"
+    },
+    {
+      "kind": "topic",
+      "name": "/rc_car/control/permit",
+      "type": "rc_interfaces/msg/MotionPermit",
+      "provider": "rc_control",
+      "consumer": "velocity_gate"
+    },
+    {
+      "kind": "topic",
+      "name": "/rc_car/cmd_vel/nav",
+      "type": "geometry_msgs/msg/TwistStamped",
+      "provider": "Nav2",
+      "consumer": "velocity_gate"
+    },
+    {
+      "kind": "service",
+      "name": "/rc_car/navigation/compute_approach",
+      "type": "rc_interfaces/srv/ComputeApproach",
+      "provider": "rc_navigation/navigation_node",
+      "consumer": "rc_control"
+    },
+    {
+      "kind": "action",
+      "name": "/navigate_to_pose",
+      "type": "nav2_msgs/action/NavigateToPose",
+      "provider": "Nav2",
+      "consumer": "rc_control"
+    },
+    {
+      "kind": "service",
+      "name": "/rc_car/start",
+      "type": "std_srvs/srv/Trigger",
+      "provider": "rc_control",
+      "consumer": "operator"
+    },
+    {
+      "kind": "service",
+      "name": "/rc_car/stop",
+      "type": "std_srvs/srv/Trigger",
+      "provider": "rc_control",
+      "consumer": "operator"
+    },
+    {
+      "kind": "service",
+      "name": "/rc_car/reset",
+      "type": "std_srvs/srv/Trigger",
+      "provider": "rc_control",
+      "consumer": "operator"
+    },
+    {
+      "kind": "topic",
+      "name": "/cmd_vel",
+      "type": "geometry_msgs/msg/TwistStamped",
+      "provider": "final_safety_output",
+      "consumer": "robot"
+    }
   ],
-  "states": ["CHECKING","READY","WAIT_EXTERNAL","NAVIGATING","ACQUIRING","FOLLOWING","LOST_HOLD","FINISHING","DONE","STOPPED"],
-  "modes": ["NAV","FOLLOW","STOP"],
-  "error_codes": ["INVALID_INPUT","INVALID_FRAME","STALE_DATA","CALIBRATION_MISSING","TF_UNAVAILABLE","NO_SAFE_APPROACH","NAV_REJECTED","NAV_FAILED","TARGET_LOST","RANGE_INVALID","TIMEOUT","CANCELLED","STOP_REQUESTED","CONTROL_LOST","UNIMPLEMENTED","INTERNAL_ERROR"],
+  "states": [
+    "CHECKING",
+    "READY",
+    "WAIT_EXTERNAL",
+    "PLAN_GLOBAL",
+    "NAV_GLOBAL",
+    "STOP_GLOBAL",
+    "ACQUIRE_LOCAL",
+    "PLAN_PRECISE",
+    "NAV_PRECISE",
+    "STOP_PRECISE",
+    "VERIFY",
+    "DONE",
+    "STOPPED"
+  ],
+  "modes": [
+    "NAV",
+    "STOP"
+  ],
+  "error_codes": [
+    "INVALID_INPUT",
+    "INVALID_FRAME",
+    "STALE_DATA",
+    "CALIBRATION_MISSING",
+    "TF_UNAVAILABLE",
+    "NO_SAFE_APPROACH",
+    "NAV_REJECTED",
+    "NAV_FAILED",
+    "TARGET_LOST",
+    "RANGE_INVALID",
+    "TIMEOUT",
+    "CANCELLED",
+    "STOP_REQUESTED",
+    "CONTROL_LOST",
+    "UNIMPLEMENTED",
+    "INTERNAL_ERROR",
+    "VERIFY_FAILED"
+  ],
   "real_motion_enabled": false,
   "template_endpoints": {
     "webcam_node": "/rc_car/fake/global_goal",
-    "oakd_node": "/rc_car/fake/local_target",
-    "navigation_node": "/rc_car/fake/navigation/compute_approach",
-    "follower_node": "/rc_car/fake/follow_target"
-  }
+    "oakd_node": "/rc_car/fake/vision/observe_local",
+    "navigation_node": "/rc_car/fake/navigation/compute_approach"
+  },
+  "deployment": {
+    "user_pc": [
+      "rc_vision/webcam_node",
+      "rc_vision/oakd_node",
+      "rc_control",
+      "rc_navigation",
+      "SLAM Toolbox (mapping only)",
+      "Map Server + AMCL (mission)",
+      "Nav2",
+      "velocity_gate / safety output (planned)",
+      "rc_bringup"
+    ],
+    "turtlebot4": [
+      "Raspberry Pi sensor drivers / ROS transport",
+      "OAK-D Pro RGB-D",
+      "LiDAR / odom / TF",
+      "Create 3 motor control and onboard safety"
+    ],
+    "hardware_topics": "discover and explicitly configure; no assumed namespace"
+  },
+  "observe_phases": [
+    "ACQUIRE",
+    "VERIFY"
+  ],
+  "approach_phases": [
+    "GLOBAL",
+    "PRECISE"
+  ],
+  "sensor_contracts": [
+    {
+      "name": "webcam RGB",
+      "type": "sensor_msgs/msg/Image",
+      "provider": "PC camera driver",
+      "consumer": "rc_vision/webcam_node"
+    },
+    {
+      "name": "OAK-D RGB / aligned Depth",
+      "type": "sensor_msgs/msg/Image",
+      "provider": "robot OAK-D driver",
+      "consumer": "rc_vision/oakd_node"
+    },
+    {
+      "name": "OAK-D CameraInfo",
+      "type": "sensor_msgs/msg/CameraInfo",
+      "provider": "robot OAK-D driver",
+      "consumer": "rc_vision/oakd_node"
+    },
+    {
+      "name": "LiDAR scan",
+      "type": "sensor_msgs/msg/LaserScan",
+      "provider": "robot driver",
+      "consumer": "SLAM / AMCL / Nav2"
+    },
+    {
+      "name": "odometry",
+      "type": "nav_msgs/msg/Odometry",
+      "provider": "robot driver",
+      "consumer": "AMCL / Nav2 / stop confirmation"
+    },
+    {
+      "name": "TF / TF static",
+      "type": "tf2_msgs/msg/TFMessage",
+      "provider": "robot + localization",
+      "consumer": "vision / navigation / control"
+    }
+  ]
 }
