@@ -5,6 +5,8 @@ ROKEY 협동4 미니 프로젝트 · 통합 기준 브랜치 `Mini_Project` · �
 외부 웹카메라로 RC Car의 전역 위치를 인식하고 1차 자율주행으로 접근합니다.
 로봇이 정지하면 OAK-D RGB-D로 재인식하여 보정된 2차 접근 자세를 계산하고,
 Nav2를 재사용해 정밀 접근한 뒤 최종 거리와 방향을 확인합니다.
+**현재 구현 단계: SLAM 지도 미생성 상태로 외부 웹캠은 `webcam_floor` Local map 좌표만 계산합니다. 지도 기준 `TargetMap.position_valid`는 항상 false이고 Nav2 이동 목표로 사용할 수 없습니다.** [외부 웹캠 Local 검증 안내](docs/WEBCAM_LOCAL.md)
+
 Phase 1은 정지 RC Car의 2단계 접근입니다. Phase 2의 이동 객체 Tracking & Approach는 Phase 1 통합 이후 별도 계약 검토를 거쳐 추가합니다.
 
 > **목적:** 완성된 로봇 제어 코드가 아니라 팀원별 단위 기능을 기존 알고리즘 그대로 연결하기 위한 공통 통합 기준입니다.
@@ -69,9 +71,10 @@ Phase 1에서는 작업 중 이동 목표를 계속 갱신하거나 실시간 �
 | 통합 | `rc_interfaces`, `rc_bringup`, docs/tests | 공통 IDL/계약, launch/remap, 재현 및 시험 증거 |
 
 ### 외부 웹캠 모델 및 설정
-- [외부 웹캠 설정](src/rc_vision/config/webcam_params.yaml): 기존 가중치와 초깃값을 명시. 카메라 입력은 ROS 이미지 토픽이며 장치 번호는 드라이버 설정으로 분리합니다.
+- [외부 웹캠 설정](src/rc_vision/config/webcam_params.yaml): 통합 ROS 이미지 템플릿 설정. 카메라 입력은 ROS 이미지 토픽이며 장치 번호는 드라이버 설정으로 분리합니다.
+- [웹캠 Local 테스트 설정](src/rc_vision/config/webcam_local_params.yaml): 팀원 개발 `webcam_yolo_node.py`의 독립 USB 카메라/YOLO/로컬 Homography 입력. `webcam_floor` PointStamped와 무효 TargetMap만 발행합니다. 실행·교정은 [Local 검증 안내](docs/WEBCAM_LOCAL.md) 참조.
 - [OAK-D 설정](src/rc_vision/config/oakd_params.yaml): 별도 RGB/Depth/CameraInfo 및 미확정 모델 설정.
-- [가중치 관리](src/rc_vision/weights/README.md): 기존 외부 웹캠 모델 `weights/webcam/yolo8n_best.pt`만 설치. OAK-D에서 자동 재사용하지 않습니다. 모델 추론은 팀원 구현 대상입니다.
+- [가중치 관리](src/rc_vision/weights/README.md): 기존 외부 웹캠 모델 `weights/webcam/yolo8n_best.pt`만 설치. OAK-D에서 자동 재사용하지 않습니다. 팀원 Local 검출 노드는 별도 실행하며 SLAM map 연동 및 실측 검증은 팀원 구현 대상입니다.
 
 각 담당자는 핵심 알고리즘을 순수 함수/클래스로 두고 ROS 노드에서 입출력 변환만 수행합니다.
 모델/교정/지도/설정은 별도로 관리하고 타 파트 구현을 직접 import하지 않습니다.

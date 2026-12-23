@@ -1,9 +1,20 @@
+"""Independent LOCAL image-bottom-left calibration; never a SLAM map.
+Save separately from webcam_floor/P1 calibration. Not used by the live node by default.
+"""
+import argparse
 import os
 import cv2
 import numpy as np
 
-SAVE_PATH = os.path.expanduser("~/Mini_Project_A2/src/rc_vision/config/homography.npy")
+parser = argparse.ArgumentParser(description='Independent image-bottom-left local calibration')
+parser.add_argument('--camera-id', type=int, default=3)
+parser.add_argument('--output', default='~/.ros/rc_vision/homography_bottom_left.npy')
+args = parser.parse_args()
+SAVE_PATH = os.path.abspath(os.path.expanduser(args.output))
+if os.path.basename(SAVE_PATH) == 'homography.npy' or not SAVE_PATH.endswith('.npy'):
+    raise SystemExit('Use a separate *_bottom_left.npy file, not the P1 calibration file')
 os.makedirs(os.path.dirname(SAVE_PATH), exist_ok=True)
+frame_height = 480
 
 # 1단계용 임시 기준 좌표 (1m x 1m 정사각형)
 TEMP_WORLD_PTS = np.array([
@@ -33,10 +44,18 @@ def mouse_callback(event, x, y, flags, param):
 
             if len(clicked_pts) == 4:
                 src_pts = np.array(clicked_pts, dtype=np.float32)
+                if not cv2.isContourConvex(src_pts.reshape(-1, 1, 2)):
+                    clicked_pts.clear()
+                    print('Invalid quadrilateral; select the four points again')
+                    return
                 H_temp, _ = cv2.findHomography(src_pts, TEMP_WORLD_PTS)
+                if H_temp is None or not np.isfinite(H_temp).all() or np.linalg.matrix_rank(H_temp) != 3:
+                    clicked_pts.clear()
+                    print('Invalid homography; select the four points again')
+                    return
 
-                # 좌측 하단 픽셀(0, 479)을 (0.00m, 0.00m) 원점으로 평행이동
-                bl_x, bl_y = pixel_to_meter(0, 479, H_temp)
+                # Actual image bottom-left pixel becomes the local origin, not map origin.
+                bl_x, bl_y = pixel_to_meter(0, frame_height - 1, H_temp)
                 T_shift = np.array([
                     [1.0, 0.0, -bl_x],
                     [0.0, 1.0, -bl_y],
@@ -46,20 +65,20 @@ def mouse_callback(event, x, y, flags, param):
                 H_final = T_shift @ H_temp
                 np.save(SAVE_PATH, H_final)
 
-                origin_x, origin_y = pixel_to_meter(0, 479, H_final)
+                origin_x, origin_y = pixel_to_meter(0, frame_height - 1, H_final)
                 _, top_wall_y = pixel_to_meter(clicked_pts[3][0], clicked_pts[3][1], H_final)
 
                 print("\n🎉 캘리브레이션 및 원점 변환 완료!")
                 print(f" - 저장 위치: {SAVE_PATH}")
-                print(f" - 좌측 하단 픽셀(0, 479) 검증 -> X={origin_x:.3f}m, Y={origin_y:.3f}m")
+                print(f" - 좌측 하단 픽셀(0, {frame_height - 1}) 검증 -> X={origin_x:.3f}m, Y={origin_y:.3f}m")
                 print(f" - 뒤쪽 벽(4번 점)까지의 Y거리 -> {top_wall_y:.3f}m")
                 print("이제 마우스를 움직이거나 클릭하면 좌측 하단 기준(m) 좌표가 표시됩니다. ('r': 초기화, 'q': 종료)\n")
         else:
             wx, wy = pixel_to_meter(x, y, H_final)
             print(f"📍 클릭 픽셀({x}, {y}) -> X = {wx:.3f} m, Y = {wy:.3f} m")
 
-# 3번 USB 카메라 고정 연결
-CAM_IDX = 3
+# Local diagnostic camera; select the actual device explicitly.
+CAM_IDX = args.camera_id
 cap = cv2.VideoCapture(CAM_IDX)
 cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))
 cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
@@ -88,9 +107,13 @@ while True:
         print("❌ 프레임을 읽어오지 못했습니다.")
         break
 
-    # 좌측 하단 원점 표시
-    cv2.circle(frame, (0, 479), 8, (0, 255, 255), -1)
-    cv2.putText(frame, "Origin (0.00m, 0.00m)", (10, 468),
+    if frame.shape[0] != frame_height:
+        frame_height = frame.shape[0]
+        clicked_pts.clear()
+        H_final = None
+    # Display the actual local bottom-left pixel (not the SLAM origin).
+    cv2.circle(frame, (0, frame_height - 1), 8, (0, 255, 255), -1)
+    cv2.putText(frame, "LOCAL Origin (0.00m, 0.00m)", (10, max(15, frame_height - 12)),
                 cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 255, 255), 2)
 
     # 클릭한 기준점 표시

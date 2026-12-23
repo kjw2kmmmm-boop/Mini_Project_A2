@@ -1,5 +1,9 @@
 # 통합 계약 변경 이력
 
+## 외부 웹캠 Local map 선행 단계 (ROS 계약 v0.3 유지)
+- SLAM 지도 미생성 상태 명시. 팀원이 추가한 기존 모델/Homography/검출 루프 및 원본 바이너리 보존. Local PointStamped frame=webcam_floor, 지도 TargetMap은 Detection Alert만 발행(position_valid=false, 위치 무효).
+- 로컬 교정/투영·클래스·경로 유효성 검증, 웹캠 전용 YAML, 패키지 설치 경로, P1/영상 좌측 하단 교정 파일 구분, 실패 시 무효 관측. 실제 지도 정합 및 이동은 미구현.
+
 ## 통합 기준 v0.4 — ROS 계약 v0.3 유지
 - 변경 범위: Mini_Project만. 팀원 핵심 알고리즘/IDL/논리 엔드포인트 및 fake/contract 안전 경계 보존.
 - 외부 웹캠 기존 가중치를 `weights/webcam/yolo8n_best.pt`로 동일 blob 이동, 공용 vision_params 및 불필요한 빈 디렉터리 표시 삭제. 새 webcam/oakd YAML, 노드 파라미터 선언 및 package share 설치/contract launch 연결.

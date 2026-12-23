@@ -1,0 +1,22 @@
+# Standalone local-plane diagnostic only; not the SLAM/Nav2 map adapter.
+# webcam_node / webcam_params.yaml remain the common ROS image template.
+rc_vision_node:
+  ros__parameters:
+    camera_id: -1  # Auto probe for local test; set the calibrated camera ID explicitly.
+    width: 640
+    height: 480
+    model_weights: "weights/webcam/yolo8n_best.pt"
+    calibration_file: "config/homography.npy"  # Existing local H, not a map transform.
+    calibration_output: "~/.ros/rc_vision/homography.npy"  # New P1-origin calibration.
+    auto_load_calibration: true
+    floor_width_m: 1.0   # Measure the actual P1-P2 distance before using new H.
+    floor_height_m: 1.0  # Measure the actual P1-P4 distance before using new H.
+    conf_threshold: 0.8
+    imgsz: 640
+    device: "cpu"
+    target_class_names: ["rc_car", "rccar", "rc", "car"]  # Check model.names on-site.
+    dummy_class_names: ["dummy", "obstacle", "fake", "decoy"]
+    rc_topic: "/rc_vision/rc_car_point"
+    dummy_topic: "/rc_vision/dummy_point"
+    all_topic: "/rc_vision/target_point"
+    target_map_topic: "/rc_car/global_goal"  # Detection Alert only, position_valid=false.

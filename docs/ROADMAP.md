@@ -4,6 +4,9 @@
 
 참조: 강의 Day1_new_v2(1).pdf 17~22, 77~81쪽; Day2_new_v2_jazzy(1).pdf 10, 12~15, 40~47쪽. 아래는 강의 목표를 팀 상황에 맞게 나눈 개발 계획이지 실제 기능 구현/평가 완료 기록이 아니다.
 
+## 현재 선행 단계 — 웹캠 Local map 검증
+SLAM 지도 미생성 상태: 객체 탐지와 웹캠 기준 Local XY만 검증한다. Local 프레임 `webcam_floor`를 유지하며 공식 TargetMap의 position_valid=false. 지도 생성 및 좌표 정합 검증 전 Nav2 이동 목표로 사용하지 않는다. [시험 방법](WEBCAM_LOCAL.md).
+
 ## Phase 1 — 정지 RC Car 2단계 접근
 
 | 담당 | 개발 및 인계 범위 | 공통 계약 / 검증 자료 |

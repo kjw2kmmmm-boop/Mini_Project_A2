@@ -1,23 +1,22 @@
 #!/usr/bin/env python3
-"""ROS 2 Integrated Webcam Calibration + Multi-Object YOLO Coordinate Publisher.
+"""Standalone webcam-only YOLO and planar Homography diagnostic.
 
-동작 순서:
-  1. 시작 시 homography.npy(3x3)가 있으면 자동 로드 -> 바로 YOLO 탐지 및 토픽 발행
-  2. 없으면 4점 클릭 캘리브레이션 모드 진입 (P1 막대 교차점 = (0, 0) 원점)
-     - P1 (0.0, 0.0): 두 막대가 만나는 안쪽 교차점 (원점)
-     - P2 (1.0, 0.0): 가로 막대 오른쪽 끝
-     - P3 (1.0, 1.0): 뒤쪽 벽과 우측 벽 모서리
-     - P4 (0.0, 1.0): 세로 막대 위쪽 끝
-  3. conf_threshold 기본값 0.8로 RC카와 더미 동시 검출
-  4. 바운딩 박스 중심점((x1+x2)/2, (y1+y2)/2)을 호모그래피로 바닥 좌표(m) 변환 후 발행:
-     - /rc_vision/rc_car_point (geometry_msgs/PointStamped)
-     - /rc_vision/dummy_point  (geometry_msgs/PointStamped)
-     - /rc_vision/target_point (geometry_msgs/PointStamped)
-     - /rc_car/global_goal     (rc_interfaces/TargetMap)
+Coordinate frame: webcam_floor is a calibrated local FLOOR plane (metres), not
+Nav2 map, odom, base_link or local_costmap. New calibration: P1 is origin;
+P2 defines +X and P4 +Y, with measured reference-point distances.
+The supplied homography.npy is an existing local calibration; its origin and
+camera geometry need on-site verification. Never use it as a SLAM transform.
+
+PointStamped diagnostic topics: /rc_vision/rc_car_point, dummy_point,
+target_point (frame_id=webcam_floor).
+/rc_car/global_goal (TargetMap): Detection Alert only. With no SLAM alignment
+position_valid is ALWAYS false; the position fields are invalid placeholders.
 """
 import glob
 import os
 import time
+from pathlib import Path
+from math import isfinite
 import cv2
 import numpy as np
 import rclpy
@@ -27,51 +26,20 @@ from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from geometry_msgs.msg import PointStamped
 from ultralytics import YOLO
 
-try:
-    from ament_index_python.packages import get_package_share_directory
-except ImportError:
-    get_package_share_directory = None
-
-try:
-    from rc_interfaces.msg import TargetMap
-    HAS_TARGET_MAP = True
-except ImportError:
-    TargetMap = None
-    HAS_TARGET_MAP = False
+from ament_index_python.packages import get_package_share_directory
+from rc_interfaces.msg import TargetMap
+from rc_vision.coordinate_transform import normalize_homography, pixel_to_floor
+from rc_vision.webcam_local_contract import (
+    LOCAL_FRAME, classify, populate_detection_only, resolve_package_path,
+)
 
 
-def resolve_vision_paths(model_name: str) -> tuple[str, str]:
-    """실행 방식에 관계없이 weights(.pt)와 config(homography.npy) 경로를 탐색합니다."""
-    current_dir = os.path.dirname(os.path.abspath(__file__))
-    candidates_base = [
-        os.path.abspath(os.path.join(current_dir, "..")),
-        os.path.expanduser("~/Mini_Project_A2/src/rc_vision"),
-    ]
-    if get_package_share_directory is not None:
-        try:
-            candidates_base.append(get_package_share_directory("rc_vision"))
-        except Exception:
-            pass
-
-    ws_config = os.path.expanduser("~/Mini_Project_A2/src/rc_vision/config")
-    if os.path.isdir(ws_config):
-        homography_path = os.path.join(ws_config, "homography.npy")
-    else:
-        homography_path = os.path.join(candidates_base[0], "config", "homography.npy")
-
-    model_path = ""
-    for base in candidates_base:
-        weights_dir = os.path.join(base, "weights")
-        exact = os.path.join(weights_dir, model_name)
-        if os.path.isfile(exact):
-            model_path = exact
-            break
-        pt_list = sorted(glob.glob(os.path.join(weights_dir, "*.pt")))
-        if pt_list:
-            model_path = pt_list[0]
-            break
-
-    return model_path, homography_path
+def vision_package_root():
+    """Use this source checkout if directly executed; otherwise package share."""
+    source_root = Path(__file__).resolve().parent.parent
+    if (source_root / "package.xml").is_file():
+        return source_root
+    return Path(get_package_share_directory("rc_vision"))
 
 
 def select_compute_device(requested: str, logger):
@@ -93,10 +61,11 @@ def select_compute_device(requested: str, logger):
 
 
 def open_camera_auto(preferred_id: int, width: int, height: int, logger):
-    """기본 [4, 3, 2, 1, 0] 순서로 실제 프레임이 나오는 카메라를 자동 연결합니다."""
+    """Use the explicit ID; only auto-probe if requested (-1)."""
     default_order = [4, 3, 2, 1, 0]
     if preferred_id >= 0:
-        search_order = [preferred_id] + [i for i in default_order if i != preferred_id]
+        # An explicitly selected calibrated camera must not silently switch devices.
+        search_order = [preferred_id]
     else:
         extra = sorted(
             [int(p.replace("/dev/video", "")) for p in glob.glob("/dev/video*")
@@ -139,10 +108,16 @@ class WebcamYoloNode(Node):
         self.declare_parameter("camera_id", -1)
         self.declare_parameter("width", 640)
         self.declare_parameter("height", 480)
-        self.declare_parameter("model_name", "yolo8n_best.pt")
+        self.declare_parameter("model_weights", "weights/webcam/yolo8n_best.pt")
+        self.declare_parameter("calibration_file", "config/homography.npy")
+        self.declare_parameter("calibration_output", "~/.ros/rc_vision/homography.npy")
+        self.declare_parameter("floor_width_m", 1.0)
+        self.declare_parameter("floor_height_m", 1.0)
+        self.declare_parameter("target_class_names", ["rc_car", "rccar", "rc", "car"])
+        self.declare_parameter("dummy_class_names", ["dummy", "obstacle", "fake", "decoy"])
         self.declare_parameter("conf_threshold", 0.8)
         self.declare_parameter("imgsz", 640)
-        self.declare_parameter("device", "0")
+        self.declare_parameter("device", "cpu")
         self.declare_parameter("auto_load_calibration", True)
         self.declare_parameter("rc_topic", "/rc_vision/rc_car_point")
         self.declare_parameter("dummy_topic", "/rc_vision/dummy_point")
@@ -152,11 +127,21 @@ class WebcamYoloNode(Node):
         preferred_cam = int(self.get_parameter("camera_id").value)
         self.width = int(self.get_parameter("width").value)
         self.height = int(self.get_parameter("height").value)
-        model_name = str(self.get_parameter("model_name").value)
+        model_weights = str(self.get_parameter("model_weights").value)
+        calibration_file = str(self.get_parameter("calibration_file").value)
+        calibration_output = str(self.get_parameter("calibration_output").value)
+        self.target_names = list(self.get_parameter("target_class_names").value)
+        self.dummy_names = list(self.get_parameter("dummy_class_names").value)
+        width_m = float(self.get_parameter("floor_width_m").value)
+        height_m = float(self.get_parameter("floor_height_m").value)
+        if not all(isfinite(x) and x > 0 for x in (width_m, height_m)):
+            raise RuntimeError("floor_width_m and floor_height_m must be positive measured distances")
         self.conf_threshold = float(self.get_parameter("conf_threshold").value)
         self.imgsz = int(self.get_parameter("imgsz").value)
         device_param = str(self.get_parameter("device").value)
         auto_load = bool(self.get_parameter("auto_load_calibration").value)
+        if not (0 <= self.conf_threshold <= 1 and self.imgsz > 0 and self.width > 0 and self.height > 0):
+            raise RuntimeError("Invalid confidence, image size or camera dimensions")
 
         rc_topic = str(self.get_parameter("rc_topic").value)
         dummy_topic = str(self.get_parameter("dummy_topic").value)
@@ -165,11 +150,19 @@ class WebcamYoloNode(Node):
 
         # 1. 연산 장치 및 모델 로드
         self.device = select_compute_device(device_param, self.get_logger())
-        self.model_path, self.save_path = resolve_vision_paths(model_name)
-        os.makedirs(os.path.dirname(self.save_path), exist_ok=True)
+        root = vision_package_root()
+        self.model_path = resolve_package_path(root, model_weights)
+        self.calibration_path = resolve_package_path(root, calibration_file)
+        # Save only to the explicit writable output; never overwrite the packaged asset.
+        output_path = Path(calibration_output).expanduser()
+        if not output_path.is_absolute():
+            raise RuntimeError("calibration_output must be an explicit absolute/user-home path")
+        self.save_path = str(output_path.resolve())
+        if Path(root).resolve() in Path(self.save_path).parents or Path(self.save_path).suffix != ".npy":
+            raise RuntimeError("calibration_output must be a .npy file outside the package directory")
 
         if not self.model_path or not os.path.isfile(self.model_path):
-            self.get_logger().error("weights 폴더에서 YOLO .pt 가중치 파일을 찾을 수 없습니다.")
+            self.get_logger().error(f"지정 모델 파일을 찾을 수 없습니다: {self.model_path}")
             raise RuntimeError("YOLO weight file not found")
 
         self.model = YOLO(self.model_path)
@@ -188,35 +181,33 @@ class WebcamYoloNode(Node):
         self.dummy_pub = self.create_publisher(PointStamped, dummy_topic, qos)
         self.all_pub = self.create_publisher(PointStamped, all_topic, qos)
 
-        self.map_pub = None
-        if HAS_TARGET_MAP:
-            self.map_pub = self.create_publisher(TargetMap, target_map_topic, qos)
-            self.get_logger().info(f"TargetMap 퍼블리셔 활성화: {target_map_topic}")
+        self.map_pub = self.create_publisher(TargetMap, target_map_topic, qos)
+        self.get_logger().warn(
+            f"LOCAL ONLY ({LOCAL_FRAME}): {target_map_topic} is Detection Alert only, position_valid=false"
+        )
 
         self.get_logger().info(
             f"좌표 토픽 활성화 -> RC카: {rc_topic} | 더미: {dummy_topic} | 전체: {all_topic}"
         )
 
-        # 3. 1m x 1m 바닥 기준점 (P1 막대 교차점 = 원점)
+        # Newly calibrated local plane: P1 origin, P2 +X, P4 +Y.
         self.world_pts = np.array([
-            [0.0, 0.0],  # P1: 두 막대가 만나는 안쪽 교차점 (원점)
-            [1.0, 0.0],  # P2: 가로 막대 오른쪽 끝
-            [1.0, 1.0],  # P3: 우측 상단 벽 구석
-            [0.0, 1.0],  # P4: 세로 막대 위쪽 끝
+            [0.0, 0.0], [width_m, 0.0], [width_m, height_m], [0.0, height_m],
         ], dtype=np.float32)
 
         self.guide_msgs = [
             "Step 1/4: Click P1 [Origin (0,0)] - Inner stick intersection",
-            "Step 2/4: Click P2 [(1,0)] - Right end of horizontal stick",
-            "Step 3/4: Click P3 [(1,1)] - Top-right wall corner",
-            "Step 4/4: Click P4 [(0,1)] - Top end of vertical stick",
+            f"Step 2/4: Click P2 [{width_m:g},0] - +X reference",
+            f"Step 3/4: Click P3 [{width_m:g},{height_m:g}] - Opposite corner",
+            f"Step 4/4: Click P4 [0,{height_m:g}] - +Y reference",
         ]
 
         self.clicked_pts = []
         self.H = None
+        self.frame_size = None
 
-        # 저장된 homography.npy 자동 로드
-        if auto_load and os.path.isfile(self.save_path):
+        # Load only the selected local calibration. Existing H has no map alignment.
+        if auto_load and os.path.isfile(self.calibration_path):
             self._load_homography(startup=True)
 
         # 4. 카메라 자동 연결
@@ -227,7 +218,8 @@ class WebcamYoloNode(Node):
             self.get_logger().error("카메라를 열 수 없습니다. USB 연결 또는 치즈 앱 종료 여부를 확인해 주세요.")
             raise RuntimeError("No working camera found")
 
-        self.window_name = "Calibration -> Multi-Object YOLO Tracker"
+        self.get_logger().warn("Local H must match selected camera, resolution and pose; verify physical reference points.")
+        self.window_name = "LOCAL webcam_floor (m) - no SLAM map"
         cv2.namedWindow(self.window_name)
         cv2.setMouseCallback(self.window_name, self.mouse_callback)
 
@@ -243,33 +235,25 @@ class WebcamYoloNode(Node):
         self.timer = self.create_timer(1.0 / 30.0, self.timer_callback)
 
     def _load_homography(self, startup: bool = False) -> bool:
+        self.H = None
+        self.clicked_pts.clear()
         try:
-            loaded_h = np.load(self.save_path)
-            if isinstance(loaded_h, np.ndarray) and loaded_h.shape == (3, 3):
-                self.H = loaded_h.astype(np.float64)
-                prefix = "자동 로드 완료" if startup else "저장된 호모그래피 로드 완료"
-                self.get_logger().info(f"{prefix} ({self.save_path}) -> YOLO 탐지 시작")
-                return True
-            self.get_logger().warn(f"homography.npy 형식이 (3,3)이 아닙니다: {self.save_path}")
-        except Exception as exc:
-            self.get_logger().warn(f"homography.npy 로드 실패 ({exc}): {self.save_path}")
-        return False
-
-    @staticmethod
-    def pixel_to_meter(px: float, py: float, H: np.ndarray) -> tuple[float, float]:
-        pt = np.array([[[px, py]]], dtype=np.float32)
-        world_pt = cv2.perspectiveTransform(pt, H)[0][0]
-        return float(world_pt[0]), float(world_pt[1])
-
-    @staticmethod
-    def is_dummy_class(cls_name: str, cls_id: int, total_classes: int) -> bool:
-        """클래스명에 'dummy' 등이 포함되어 있는지 판별합니다."""
-        lower = cls_name.lower()
-        if any(k in lower for k in ("dummy", "obstacle", "fake", "decoy")):
+            if self.frame_size is not None and self.frame_size != (self.width, self.height):
+                raise ValueError("Frame size differs from requested calibration size; set actual width/height first")
+            loaded_h = np.load(self.calibration_path, allow_pickle=False)
+            self.H = normalize_homography(loaded_h)
+            prefix = "자동 로드" if startup else "재로드"
+            self.get_logger().warn(
+                f"{prefix}: {self.calibration_path}; {LOCAL_FRAME} ONLY, 원점/카메라/해상도 실측 확인 필요"
+            )
             return True
-        if any(k in lower for k in ("rc", "car", "target", "robot")):
+        except (OSError, ValueError, TypeError) as exc:
+            self.get_logger().warn(f"로컬 호모그래피 로드 실패: {exc}")
             return False
-        return total_classes > 1 and cls_id == 1
+
+    @staticmethod
+    def pixel_to_meter(px: float, py: float, H) -> tuple[float, float]:
+        return pixel_to_floor(px, py, H)
 
     def mouse_callback(self, event, x, y, flags, param):
         if event != cv2.EVENT_LBUTTONDOWN:
@@ -283,63 +267,56 @@ class WebcamYoloNode(Node):
 
             if len(self.clicked_pts) == 4:
                 src_pts = np.array(self.clicked_pts, dtype=np.float32)
-                self.H, _ = cv2.findHomography(src_pts, self.world_pts)
-                np.save(self.save_path, self.H)
-                self.get_logger().info(f"캘리브레이션 저장 완료 ({self.save_path}) -> 동시 검출 및 토픽 발행 시작!")
+                try:
+                    if not cv2.isContourConvex(src_pts.reshape(-1, 1, 2)):
+                        raise ValueError("기준점을 순서대로 볼록한 사각형으로 선택하세요")
+                    candidate, _ = cv2.findHomography(src_pts, self.world_pts)
+                    self.H = normalize_homography(candidate)
+                    os.makedirs(os.path.dirname(self.save_path), exist_ok=True)
+                    np.save(self.save_path, np.asarray(self.H), allow_pickle=False)
+                    self.calibration_path = self.save_path
+                    self.get_logger().info(f"LOCAL P1 캘리브레이션 저장: {self.save_path}")
+                except (ValueError, OSError, cv2.error) as exc:
+                    self.H = None
+                    self.clicked_pts.clear()
+                    self.get_logger().error(f"로컬 캘리브레이션 실패: {exc}")
 
     def make_point_msg(self, stamp, wx: float, wy: float) -> PointStamped:
         msg = PointStamped()
         msg.header.stamp = stamp
-        msg.header.frame_id = "map"
+        msg.header.frame_id = LOCAL_FRAME
         msg.point.x = wx
         msg.point.y = wy
         msg.point.z = 0.0
         return msg
 
-    def publish_target_map(self, stamp, detected: bool, wx: float = 0.0, wy: float = 0.0, conf: float = 0.0):
-        """팀 인터페이스 규격(TargetMap) 메시지 발행."""
-        if self.map_pub is None:
-            return
-
-        map_msg = TargetMap()
-        map_msg.header.stamp = stamp
-        map_msg.header.frame_id = "map"
-        map_msg.detected = bool(detected)
-        map_msg.position_valid = bool(detected)
-        map_msg.confidence = float(conf) if detected else 0.0
-
-        if detected:
-            if hasattr(map_msg, "x") and hasattr(map_msg, "y"):
-                map_msg.x = wx
-                map_msg.y = wy
-            elif hasattr(map_msg, "map_x") and hasattr(map_msg, "map_y"):
-                map_msg.map_x = wx
-                map_msg.map_y = wy
-            elif hasattr(map_msg, "point"):
-                map_msg.point.x = wx
-                map_msg.point.y = wy
-            elif hasattr(map_msg, "position"):
-                map_msg.position.x = wx
-                map_msg.position.y = wy
-            elif hasattr(map_msg, "pose"):
-                if hasattr(map_msg.pose, "position"):
-                    map_msg.pose.position.x = wx
-                    map_msg.pose.position.y = wy
-                elif hasattr(map_msg.pose, "x"):
-                    map_msg.pose.x = wx
-                    map_msg.pose.y = wy
-
-        self.map_pub.publish(map_msg)
+    def publish_target_map(self, stamp, confidence=None):
+        """Detection Alert only: SLAM map is not available; never copy local x/y."""
+        self.map_pub.publish(populate_detection_only(TargetMap(), stamp, confidence))
 
     def timer_callback(self):
         ret, frame = self.cap.read()
-        if not ret or frame is None:
+        if not ret or frame is None or frame.size == 0:
+            self.publish_target_map(self.get_clock().now().to_msg())
             return
 
+        # Direct USB capture has no hardware stamp; this is host receipt time.
         now_msg = self.get_clock().now().to_msg()
+        actual_size = (frame.shape[1], frame.shape[0])
+        if self.frame_size is None:
+            self.frame_size = actual_size
+            if actual_size != (self.width, self.height):
+                self.H = None
+                self.clicked_pts.clear()
+                self.get_logger().warn(f"Requested resolution differs from received {actual_size}; new calibration required")
+        elif actual_size != self.frame_size:
+            self.frame_size = actual_size
+            self.H = None
+            self.clicked_pts.clear()
+            self.get_logger().warn("Camera resolution changed; new local calibration required")
         display = frame.copy()
 
-        info_tag = f"/dev/video{self.camera_id} | dev:{self.device} | conf>={self.conf_threshold}"
+        info_tag = f"{LOCAL_FRAME} | /dev/video{self.camera_id} | conf>={self.conf_threshold}"
         cv2.putText(display, info_tag, (self.width - 285, self.height - 12),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.48, (0, 0, 0), 3, cv2.LINE_AA)
         cv2.putText(display, info_tag, (self.width - 285, self.height - 12),
@@ -347,6 +324,7 @@ class WebcamYoloNode(Node):
 
         # [1단계] 캘리브레이션 전
         if self.H is None:
+            self.publish_target_map(now_msg)
             for i, pt in enumerate(self.clicked_pts):
                 color = (0, 255, 255) if i == 0 else (0, 0, 255)
                 label = "P1(0,0)" if i == 0 else f"P{i + 1}"
@@ -354,7 +332,7 @@ class WebcamYoloNode(Node):
                 cv2.putText(display, label, (pt[0] + 8, pt[1] - 8),
                             cv2.FONT_HERSHEY_SIMPLEX, 0.55, color, 2, cv2.LINE_AA)
 
-            guide = self.guide_msgs[len(self.clicked_pts)]
+            guide = self.guide_msgs[min(len(self.clicked_pts), 3)]
             cv2.putText(display, guide, (10, 28), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 0), 4, cv2.LINE_AA)
             cv2.putText(display, guide, (10, 28), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 200, 255), 2, cv2.LINE_AA)
 
@@ -364,50 +342,67 @@ class WebcamYoloNode(Node):
                 pts_poly = np.array(self.clicked_pts, dtype=np.int32).reshape((-1, 1, 2))
                 cv2.polylines(display, [pts_poly], isClosed=True, color=(200, 150, 0), thickness=1)
 
-            results = self.model.predict(
-                frame,
-                conf=self.conf_threshold,
-                imgsz=self.imgsz,
-                device=self.device,
-                verbose=False,
-            )
-            boxes = results[0].boxes
-            total_classes = len(self.model.names)
+            try:
+                results = self.model.predict(
+                    frame, conf=self.conf_threshold, imgsz=self.imgsz,
+                    device=self.device, verbose=False,
+                )
+                boxes = results[0].boxes if results else None
+            except Exception as exc:
+                self.publish_target_map(now_msg)
+                self.get_logger().error(f"YOLO inference failed: {exc}")
+                return
 
             if boxes is not None and len(boxes) > 0:
                 confs = boxes.conf.cpu().numpy()
                 xyxys = boxes.xyxy.cpu().numpy()
                 clss = boxes.cls.cpu().numpy().astype(int)
 
-                best_target = None
+                best_confidence = None
                 summary_list = []
 
                 for idx in np.argsort(-confs):
                     conf = float(confs[idx])
                     x1, y1, x2, y2 = xyxys[idx]
                     cls_id = int(clss[idx])
-                    cls_name = str(self.model.names.get(cls_id, cls_id))
+                    names = self.model.names
+                    cls_name = str(names.get(cls_id, cls_id) if isinstance(names, dict)
+                                   else names[cls_id] if 0 <= cls_id < len(names) else cls_id)
 
+                    if not isfinite(conf) or not self.conf_threshold <= conf <= 1:
+                        continue
+                    cls_kind = classify(cls_name, self.target_names, self.dummy_names)
+                    # Detection confidence is independent of projection validity.
+                    if cls_kind == "rc" and best_confidence is None:
+                        best_confidence = conf
+                    if not all(isfinite(float(v)) for v in (x1, y1, x2, y2)) or x2 <= x1 or y2 <= y1:
+                        continue
                     cx = float((x1 + x2) / 2.0)
                     cy = float((y1 + y2) / 2.0)
-                    wx, wy = self.pixel_to_meter(cx, cy, self.H)
+                    # Preserve the team's bbox-center representative point for local tests.
+                    if not (0 <= cx < actual_size[0] and 0 <= cy < actual_size[1]):
+                        continue
+                    if len(self.clicked_pts) == 4:
+                        polygon = np.asarray(self.clicked_pts, dtype=np.float32)
+                        if cv2.pointPolygonTest(polygon, (cx, cy), False) < 0:
+                            continue
+                    try:
+                        wx, wy = self.pixel_to_meter(cx, cy, self.H)
+                    except ValueError:
+                        continue
 
-                    is_dummy = self.is_dummy_class(cls_name, cls_id, total_classes)
-                    box_color = (0, 165, 255) if is_dummy else (0, 255, 0)
-
+                    box_color = {"rc": (0, 255, 0), "dummy": (0, 165, 255)}.get(cls_kind, (125, 125, 125))
                     pt_msg = self.make_point_msg(now_msg, wx, wy)
                     self.all_pub.publish(pt_msg)
-                    if is_dummy:
+                    if cls_kind == "dummy":
                         self.dummy_pub.publish(pt_msg)
-                    else:
+                    elif cls_kind == "rc":
                         self.rc_pub.publish(pt_msg)
-                        if best_target is None:
-                            best_target = (wx, wy, conf)
 
                     cv2.rectangle(display, (int(x1), int(y1)), (int(x2), int(y2)), box_color, 2)
                     cv2.circle(display, (int(cx), int(cy)), 6, (0, 0, 255), -1)
 
-                    label = f"{cls_name}({conf:.2f}) [{wx:.2f}m, {wy:.2f}m]"
+                    label = f"{cls_name}({conf:.2f}) LOCAL[{wx:.2f}m,{wy:.2f}m]"
                     ty = max(int(y1) - 10, 52)
                     cv2.putText(display, label, (int(x1), ty),
                                 cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 0, 0), 3, cv2.LINE_AA)
@@ -416,17 +411,12 @@ class WebcamYoloNode(Node):
 
                     summary_list.append(f"{cls_name}:({wx:.2f},{wy:.2f})")
 
-                if best_target is not None:
-                    self.publish_target_map(
-                        now_msg, detected=True, wx=best_target[0], wy=best_target[1], conf=best_target[2]
-                    )
-                else:
-                    self.publish_target_map(now_msg, detected=False)
+                self.publish_target_map(now_msg, best_confidence)
 
                 status = f"DETECTED [{len(boxes)}] " + " | ".join(summary_list[:3])
                 status_color = (0, 255, 0)
             else:
-                self.publish_target_map(now_msg, detected=False)
+                self.publish_target_map(now_msg)
                 status = f"YOLO Running (conf>={self.conf_threshold}) | No target ('r': Recalibrate, 'q': Quit)"
                 status_color = (0, 220, 255)
 
@@ -437,17 +427,17 @@ class WebcamYoloNode(Node):
 
         key = cv2.waitKey(1) & 0xFF
         if key in (ord("q"), 27):
+            self.publish_target_map(self.get_clock().now().to_msg())
             self.get_logger().info("노드를 종료합니다.")
             rclpy.shutdown()
         elif key == ord("r"):
             self.clicked_pts.clear()
             self.H = None
-            self.get_logger().info("캘리브레이션 초기화: 기준점 4개를 다시 클릭해 주세요.")
+            self.publish_target_map(self.get_clock().now().to_msg())
+            self.get_logger().info("LOCAL 캘리브레이션 초기화: 기준점 4개를 다시 클릭해 주세요.")
         elif key == ord("l"):
-            if os.path.isfile(self.save_path):
-                self._load_homography(startup=False)
-            else:
-                self.get_logger().warn(f"저장된 행렬 파일이 없습니다: {self.save_path}")
+            self.publish_target_map(self.get_clock().now().to_msg())
+            self._load_homography(startup=False)
 
     def destroy_node(self):
         if hasattr(self, "cap") and self.cap is not None and self.cap.isOpened():
@@ -462,7 +452,7 @@ def main(args=None):
     try:
         node = WebcamYoloNode()
         rclpy.spin(node)
-    except (KeyboardInterrupt, RuntimeError):
+    except KeyboardInterrupt:
         pass
     finally:
         if node is not None:
