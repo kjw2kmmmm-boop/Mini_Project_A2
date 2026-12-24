@@ -4,7 +4,8 @@
 |---|---|
 | OS, ROS, Python | Ubuntu 24.04, ROS 2 Jazzy, Python 3.12 |
 | 시뮬레이션 | Gazebo Harmonic (별도 설치; 현재 real/sim Launch 비활성) |
-| PC ↔ TurtleBot4 DDS | ROS_DOMAIN_ID/RMW/namespace 팀 합의; 실제 TurtleBot4 설정 확인 |
+| PC ↔ TurtleBot4 DDS | 실물 프로필: Domain 2 / Fast DDS / Discovery Server ID 2, UDP 11811 / /robot2 (장비 확인 필요) |
+| 기본 지도 | robot2_map_v2 (rc_navigation/maps, 원본 YAML/PGM); 실물 프로필 MAP_PATH |
 | fake/contract | ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST, 별도 DOMAIN ID 권장 |
 | 모델 및 보정 | 파일 경로/버전/checksum을 HANDOFF에 적는다. 기존 외부 웹캠 가중치만 보존하고 추가 가중치·raw 영상·키는 승인 전 커밋 금지 |
 
@@ -28,10 +29,10 @@ venv와 rclpy 호환을 확인하고 Ubuntu 시스템 Python을 덮어쓰지 않
 ## 실행 위치와 사전 확인
 USER PC: YOLO·좌표 변환·관제·SLAM Toolbox(지도 생성 시) 또는 Map Server/AMCL(운용 시)·Nav2·RViz.
 TurtleBot4: 기존 Raspberry Pi 센서/로봇 bringup, OAK-D RGB/Depth/CameraInfo, LiDAR, odometry/TF, Create3 구동.
-실제 PC↔로봇 namespace/ROS_DOMAIN_ID/RMW/Discovery 설정을 팀과 확인한다.
+실물 연결은 [팀 공통 환경 프로필](REAL_ROBOT_ENV.md)에 따라 별도 터미널에서 설정한다. 실제 주소와 하드웨어 토픽/TF는 현장 확인이 필요하다. 개인 /etc 설정·가상환경·alias는 커밋하지 않는다.
 PC에서 원격 scan/odom/TF/카메라 데이터 수신 및 timestamp 정합을 확인한다.
 map→odom TF 작성자를 중복 실행하지 않으며, 최신 로봇 Jazzy와 PC 배포판 일치 확인.
-기존 지도/실제 Nav2 설정 및 안전 기능 통합은 담당자 구현/검증 전까지 비활성.
+기본 지도 파일과 MAP_PATH는 제공한다. 실제 Map Server/AMCL/Nav2 launch 및 안전 기능은 담당자 구현/검증 전까지 비활성.
 RGB-D 대역폭과 CPU/RAM, 카메라 모델 처리 시간을 측정해 필요한 영상만 처리/전송한다.
 
 실제 센서 토픽/TF, domain, RMW, stamped 명령 설정, OAK-D depth 및 camera_info 확인:

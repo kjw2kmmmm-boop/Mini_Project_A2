@@ -8,7 +8,7 @@
 |---|---|---|---|
 | 외부 비전 | webcam_yolo_node.py, webcam_map_contract.py, coordinate_transform.py | USB RGB → TargetMap(map) | 모델 검증, 기준점/교정 RMSE, invalid/stale |
 | 로봇 비전 | detector.py, coordinate_transform.py, oakd_node.py | RGB-D/CameraInfo/TF → ObserveLocal의 TargetRelative | RGB-depth 정합, 거리/각도 오차, ACQUIRE와 VERIFY 새 관측 |
-| 자율주행 | approach_goal.py, navigation_node.py, config/maps | ComputeApproach GLOBAL/PRECISE → 검증 pose, Nav2 후보 | map/TF/Costmap/footprint, 도달·회피·최종 오차 |
+| 자율주행 | approach_goal.py, navigation_node.py, config/, maps/ | ComputeApproach GLOBAL/PRECISE → 검증 pose, Nav2 후보 | map/TF/Costmap/footprint, 도달·회피·최종 오차 |
 | 관제/안전 | states.py, contracts.py, mission_fsm_node.py, velocity_mux_node.py | 관측·서비스·Action → 상태/permit | 순차 Goal, 실제 정지 barrier, ID/lease/timeout/최종 검증 |
 | System Monitor (개발 예정) | 별도 모듈, 기존 ROS 계약 구독 | TargetMap/MissionStatus → 표시; Trigger → 작업자 요청 | 감지·유효성·미션·오류 구분, 직접 속도 발행 없음 |
 | 통합 | rc_interfaces, rc_bringup, docs/tests | 동일 계약/환경 설정 | 단위→ROS mock→실물 승인 |
@@ -48,7 +48,7 @@ ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST ros2 run rc_vision oakd_node --ros-args 
 실제 영상은 계속 전송할 필요가 있는지 시험하고 정지 구간에 맞춰 사용한다. OAK-D 가속 전환은 2차 최적화.
 
 ## 4. 자율주행 (PC)
-- SLAM은 지도 생성/저장 단계에서 실행한다. 운용은 저장 지도, AMCL, Nav2를 권장.
+- SLAM은 지도 생성/저장 단계에서 실행한다. 운용은 기본 지도 robot2_map_v2, AMCL, Nav2를 권장. 실제 localization 설정에는 [실물 환경 프로필](REAL_ROBOT_ENV.md)의 MAP_PATH를 전달한다.
 - 접근점 기하는 후보 생성만 제공한다. relative_to_map_xy는 시간 정합된 TF-derived pose를 받은 순수 helper.
 - 실제 ComputeApproach 담당자는 Costmap/footprint/도달 가능성과 안전한 자세를 검증한 후 success 반환.
 - Nav2 Action Client 생명주기는 관제 소유. 첫 Goal 종결 및 실제 정지 확인 후 둘째 Goal 수락.

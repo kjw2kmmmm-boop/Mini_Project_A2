@@ -29,7 +29,7 @@
 | P3 | 5.124693 | -2.588513 |
 | P4 | 5.148838 | -1.580723 |
 
-이 값은 robot2_map_v2용이다. 새 회전/정렬 지도(robot2_map_v2_aligned 등) 또는 원점 변경 시 기존 값/교정을 재사용하지 않는다. 지도 버전, YAML origin/resolution, PGM checksum, 실제 기준점 사진/위치 및 카메라 고정 상태를 팀에서 대조한 후 수정한다. map_id는 현장 설정 식별자이며 실행 중 Map Server의 파일을 자동 검증하는 기능은 아니다.
+이 값은 기본 지도 [robot2_map_v2](../src/rc_navigation/maps/README.md)용이다. 실물 환경 프로필 MAP_PATH가 동일 원본 YAML/PGM을 선택한다. 새 회전/정렬 지도(robot2_map_v2_aligned 등) 또는 원점 변경 시 기존 값/교정을 재사용하지 않는다. 지도 버전, YAML origin/resolution, PGM checksum, 실제 기준점 사진/위치 및 카메라 고정 상태를 팀에서 대조한 후 수정한다. map_id는 현장 설정 식별자이며 실행 중 Map Server의 파일을 자동 검증하는 기능은 아니다.
 
 ## 4점 교정 및 독립 검증
 
