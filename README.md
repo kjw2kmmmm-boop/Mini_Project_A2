@@ -28,6 +28,7 @@ Phase 1은 정지 RC Car의 2단계 접근입니다. Phase 2의 이동 객체 Tr
 ROS 2 Jazzy / Wi-Fi / DDS. 로봇 namespace, 토픽 이름, 영상 전송 방식 및
 속도 메시지 타입은 실물 환경에서 조사하고 명시적으로 설정합니다.
 지도 생성 단계에는 SLAM Toolbox를, 운용 단계에는 저장된 지도 + AMCL + Nav2를 사용합니다.
+실물 연결 프로필은 Domain 2 / Fast DDS / Discovery Server ID 2(UDP 11811) / /robot2이며 기본 지도는 [robot2_map_v2](src/rc_navigation/maps/README.md)입니다. 실제 주소는 PC별 설정을 사용합니다. [실물 연결 가이드](docs/REAL_ROBOT_ENV.md).
 
 ## 2. Phase 1 기능 시나리오
 ![Two-stage mission flow](docs/images/mission_flow.svg)
@@ -65,7 +66,7 @@ Phase 1에서는 작업 중 이동 목표를 계속 갱신하거나 실시간 �
 |---|---|---|
 | 외부 비전 | [webcam_yolo_node.py](src/rc_vision/rc_vision/webcam_yolo_node.py), [webcam_map_contract.py](src/rc_vision/rc_vision/webcam_map_contract.py), [coordinate_transform.py](src/rc_vision/rc_vision/coordinate_transform.py) | 객체 검출, map 교정 오차, 유효/무효 관측 |
 | 로봇 비전 | [oakd_node.py](src/rc_vision/rc_vision/oakd_node.py), [coordinate_transform.py](src/rc_vision/rc_vision/coordinate_transform.py) | RGB-D 정합, TF, 1회 재인식·최종 검증 |
-| 자율주행 | [navigation_node.py](src/rc_navigation/rc_navigation/navigation_node.py), [approach_goal.py](src/rc_navigation/rc_navigation/approach_goal.py), config/maps | GLOBAL/PRECISE 안전 목표, 지도·AMCL·Nav2 |
+| 자율주행 | [navigation_node.py](src/rc_navigation/rc_navigation/navigation_node.py), [approach_goal.py](src/rc_navigation/rc_navigation/approach_goal.py), config/, maps/ | GLOBAL/PRECISE 안전 목표, 지도·AMCL·Nav2 |
 | 관제 및 안전 | [states.py](src/rc_control/rc_control/states.py), [contracts.py](src/rc_control/rc_control/contracts.py), [mission_fsm_node.py](src/rc_control/rc_control/mission_fsm_node.py), [velocity_mux_node.py](src/rc_control/rc_control/velocity_mux_node.py) | 상태 전이, 정지 확인, 단일 허가, 오류 |
 | System Monitor (개발 예정) | `MissionStatus`, `TargetMap`, 작업자 Trigger 계약 | 상태·탐지 여부·오류 표시, 읽기/제어 경계 |
 | 통합 | `rc_interfaces`, `rc_bringup`, docs/tests | 공통 IDL/계약, launch/remap, 재현 및 시험 증거 |
@@ -90,6 +91,19 @@ export ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
 
 이전 v0.2 IDL 사용 환경 또는 폐기된 웹캠/비전 설정·행렬 설치본이 있는 환경은 기존 build/install/log를 혼합하지 말고 새 작업공간에서 재빌드합니다.
 경고음 패키지 `turtlebot4_beep`는 별도 선택 기능이며 core 모드에서는 실행하지 않습니다.
+
+### 실물 연결 준비 (조회·설정 전용)
+
+새 전용 터미널에서 Jazzy와 이 작업공간을 빌드/source한 뒤:
+
+```bash
+source scripts/real_robot_env.sh
+echo "$MAP_PATH"
+ros2 topic list -t
+```
+
+[실물 연결 가이드](docs/REAL_ROBOT_ENV.md)를 확인하세요. 실제 Nav2/관제 기동 및 운동은 활성화하지 않습니다.
+Fake/contract는 Discovery Server 설정이 없는 별도 LOCALHOST 환경에서 실행합니다.
 
 ### Fake: 상태 전이만 시연
 ```bash
