@@ -1,4 +1,4 @@
-"""Pixel -> local floor helpers; map/robot transforms need separate calibration."""
+"""Pixel -> SLAM map projection and independent OAK-D relative transform."""
 from math import isfinite
 
 
@@ -23,8 +23,8 @@ def normalize_homography(matrix):
     return h
 
 
-def pixel_to_floor(u, v, calibration):
-    """Project a pixel to the calibrated *local* floor plane, not SLAM map."""
+def pixel_to_map(u, v, calibration):
+    """Project a pixel using a validated pixel-to-map homography."""
     u, v = float(u), float(v)
     if not isfinite(u) or not isfinite(v):
         raise ValueError('Non-finite pixel')
@@ -36,13 +36,8 @@ def pixel_to_floor(u, v, calibration):
     x = (h[0][0] * u + h[0][1] * v + h[0][2]) / w
     y = (h[1][0] * u + h[1][1] * v + h[1][2]) / w
     if not isfinite(x) or not isfinite(y):
-        raise ValueError('Non-finite local coordinate')
+        raise ValueError('Non-finite map coordinate')
     return x, y
-
-
-def pixel_to_map(u, v, calibration):
-    # Do not equate the local floor plane with the SLAM map.
-    raise NotImplementedError('SLAM map alignment/approved pixel-to-map calibration required')
 
 
 def relative_target(u, v, depth, camera_info, transform):

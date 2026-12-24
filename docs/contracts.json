@@ -87,7 +87,7 @@
       "kind": "topic",
       "name": "/rc_car/global_goal",
       "type": "rc_interfaces/msg/TargetMap",
-      "provider": "rc_vision/webcam_node",
+      "provider": "rc_vision/webcam_yolo_node",
       "consumer": "rc_control",
       "frame": "map"
     },
@@ -209,7 +209,7 @@
   },
   "deployment": {
     "user_pc": [
-      "rc_vision/webcam_node",
+      "rc_vision/webcam_yolo_node (USB map adapter)",
       "rc_vision/oakd_node",
       "rc_control",
       "rc_navigation",
@@ -237,10 +237,16 @@
   ],
   "sensor_contracts": [
     {
-      "name": "webcam RGB",
+      "name": "webcam RGB (contract template)",
       "type": "sensor_msgs/msg/Image",
-      "provider": "PC camera driver",
+      "provider": "mock PC camera driver",
       "consumer": "rc_vision/webcam_node"
+    },
+    {
+      "name": "webcam RGB (USB map adapter)",
+      "type": "USB frame",
+      "provider": "fixed USB webcam on USER PC",
+      "consumer": "rc_vision/webcam_yolo_node"
     },
     {
       "name": "OAK-D RGB / aligned Depth",

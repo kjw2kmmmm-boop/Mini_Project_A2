@@ -5,13 +5,13 @@ ROKEY 협동4 미니 프로젝트 · 통합 기준 브랜치 `Mini_Project` · �
 외부 웹카메라로 RC Car의 전역 위치를 인식하고 1차 자율주행으로 접근합니다.
 로봇이 정지하면 OAK-D RGB-D로 재인식하여 보정된 2차 접근 자세를 계산하고,
 Nav2를 재사용해 정밀 접근한 뒤 최종 거리와 방향을 확인합니다.
-**현재 구현 단계: SLAM 지도 미생성 상태로 외부 웹캠은 `webcam_floor` Local map 좌표만 계산합니다. 지도 기준 `TargetMap.position_valid`는 항상 false이고 Nav2 이동 목표로 사용할 수 없습니다.** [외부 웹캠 Local 검증 안내](docs/WEBCAM_LOCAL.md)
+**현재 외부 웹캠:** 팀원이 개발한 YOLO와 4점 Homography를 사용해 픽셀에서 SLAM 지도(`map`) XY로 직접 변환합니다. 지도/교정 파일·독립 검증 승인 전에는 탐지 알림만 유효합니다. [웹캠 지도 교정 및 실행 안내](docs/WEBCAM_MAP.md)
 
 Phase 1은 정지 RC Car의 2단계 접근입니다. Phase 2의 이동 객체 Tracking & Approach는 Phase 1 통합 이후 별도 계약 검토를 거쳐 추가합니다.
 
 > **목적:** 완성된 로봇 제어 코드가 아니라 팀원별 단위 기능을 기존 알고리즘 그대로 연결하기 위한 공통 통합 기준입니다.
 > 현재 제공 범위는 IDL/통신 계약, 순수 FSM·기하/검증 함수, 격리된 fake 시나리오, fail-closed ROS 어댑터 및 설정 양식입니다.
-> 외부 웹캠 모델 파일은 보존하되 실제 추론·카메라 교정·Costmap 검증·
+> 외부 웹캠의 실제 추론·지도 교정 코드와 모델은 포함하지만 장비 정확도 검증은 남아 있습니다. Costmap 검증·
 > Nav2 Action client·속도 안전 경로는 팀 구현 및 검증 대상입니다.
 > real/sim 실행은 아직 비활성화되며 fake/contract 모드는 로봇 속도를 발행하지 않습니다.
 
@@ -63,7 +63,7 @@ Phase 1에서는 작업 중 이동 목표를 계속 갱신하거나 실시간 �
 
 | 담당 | 작업 시작점 | 독립 검증 |
 |---|---|---|
-| 외부 비전 | [webcam_node.py](src/rc_vision/rc_vision/webcam_node.py), [detector.py](src/rc_vision/rc_vision/detector.py), [coordinate_transform.py](src/rc_vision/rc_vision/coordinate_transform.py) | 객체 검출, map 교정 오차, 유효/무효 관측 |
+| 외부 비전 | [webcam_yolo_node.py](src/rc_vision/rc_vision/webcam_yolo_node.py), [webcam_map_contract.py](src/rc_vision/rc_vision/webcam_map_contract.py), [coordinate_transform.py](src/rc_vision/rc_vision/coordinate_transform.py) | 객체 검출, map 교정 오차, 유효/무효 관측 |
 | 로봇 비전 | [oakd_node.py](src/rc_vision/rc_vision/oakd_node.py), [coordinate_transform.py](src/rc_vision/rc_vision/coordinate_transform.py) | RGB-D 정합, TF, 1회 재인식·최종 검증 |
 | 자율주행 | [navigation_node.py](src/rc_navigation/rc_navigation/navigation_node.py), [approach_goal.py](src/rc_navigation/rc_navigation/approach_goal.py), config/maps | GLOBAL/PRECISE 안전 목표, 지도·AMCL·Nav2 |
 | 관제 및 안전 | [states.py](src/rc_control/rc_control/states.py), [contracts.py](src/rc_control/rc_control/contracts.py), [mission_fsm_node.py](src/rc_control/rc_control/mission_fsm_node.py), [velocity_mux_node.py](src/rc_control/rc_control/velocity_mux_node.py) | 상태 전이, 정지 확인, 단일 허가, 오류 |
@@ -71,10 +71,9 @@ Phase 1에서는 작업 중 이동 목표를 계속 갱신하거나 실시간 �
 | 통합 | `rc_interfaces`, `rc_bringup`, docs/tests | 공통 IDL/계약, launch/remap, 재현 및 시험 증거 |
 
 ### 외부 웹캠 모델 및 설정
-- [외부 웹캠 설정](src/rc_vision/config/webcam_params.yaml): 통합 ROS 이미지 템플릿 설정. 카메라 입력은 ROS 이미지 토픽이며 장치 번호는 드라이버 설정으로 분리합니다.
-- [웹캠 Local 테스트 설정](src/rc_vision/config/webcam_local_params.yaml): 팀원 개발 `webcam_yolo_node.py`의 독립 USB 카메라/YOLO/로컬 Homography 입력. `webcam_floor` PointStamped와 무효 TargetMap만 발행합니다. 실행·교정은 [Local 검증 안내](docs/WEBCAM_LOCAL.md) 참조.
+- [외부 웹캠 설정](src/rc_vision/config/webcam_params.yaml): 실제 USB YOLO 지도 좌표 어댑터(`rc_vision_node`)와 격리 ROS 이미지 템플릿(`webcam_template`) 설정. 직접 pixel-to-map 교정, 기준점, 장치/해상도, 승인 파일 SHA256을 지정합니다. 실물 실행·교정은 [웹캠 지도 교정 안내](docs/WEBCAM_MAP.md) 참조.
 - [OAK-D 설정](src/rc_vision/config/oakd_params.yaml): 별도 RGB/Depth/CameraInfo 및 미확정 모델 설정.
-- [가중치 관리](src/rc_vision/weights/README.md): 기존 외부 웹캠 모델 `weights/webcam/yolo8n_best.pt`만 설치. OAK-D에서 자동 재사용하지 않습니다. 팀원 Local 검출 노드는 별도 실행하며 SLAM map 연동 및 실측 검증은 팀원 구현 대상입니다.
+- [가중치 관리](src/rc_vision/weights/README.md): 기존 외부 웹캠 모델 `weights/webcam/yolo8n_best.pt`만 설치. OAK-D에서 자동 재사용하지 않습니다. 팀원 검출 노드는 별도로 실행하며, 새 교정 JSON 및 실제 지도 정합·독립 오차 검증은 현장 인계 대상입니다.
 
 각 담당자는 핵심 알고리즘을 순수 함수/클래스로 두고 ROS 노드에서 입출력 변환만 수행합니다.
 모델/교정/지도/설정은 별도로 관리하고 타 파트 구현을 직접 import하지 않습니다.
@@ -89,7 +88,7 @@ source install/local_setup.bash
 export ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
 ```
 
-이전 v0.2 IDL 사용 환경 또는 이전 `vision_params.yaml` 설치본이 있는 환경은 기존 build/install/log를 혼합하지 말고 새 작업공간에서 재빌드합니다.
+이전 v0.2 IDL 사용 환경 또는 폐기된 웹캠/비전 설정·행렬 설치본이 있는 환경은 기존 build/install/log를 혼합하지 말고 새 작업공간에서 재빌드합니다.
 경고음 패키지 `turtlebot4_beep`는 별도 선택 기능이며 core 모드에서는 실행하지 않습니다.
 
 ### Fake: 상태 전이만 시연

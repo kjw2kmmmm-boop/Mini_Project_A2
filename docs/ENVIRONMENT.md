@@ -22,7 +22,7 @@ ros2 pkg prefix rc_interfaces
 비전 설정은 `rc_vision/config/webcam_params.yaml` 및 `oakd_params.yaml`으로 분리했다. package share 상대경로인 `model_weights`는 실제 담당자 코드가 `get_package_share_directory('rc_vision')` 기준으로 해석해야 한다. 초기 CPU 설정은 휴대성 기준이며 GPU 전환은 실제 시험 후 설정한다.
 패키지 선택 빌드 시 --packages-up-to rc_control rc_vision rc_navigation rc_bringup으로 종속성 포함.
 장비 의존성 optional turtlebot4_beep은 Create3 메시지 패키지가 필요. ROS 정식 설치에서 rosdep/apt 우선.
-requirements.txt는 확정 Vision deps가 아직 없음을 표시한다. 각 담당자는 사용한 버전을 문서/의존성에 반영.
+requirements.txt는 선택적 Vision deps를 안내한다. USB YOLO는 OpenCV GUI, NumPy, PyTorch, Ultralytics가 필요하며 실제 버전 호환성은 팀에서 검증한다. [웹캠 지도 교정](WEBCAM_MAP.md).
 venv와 rclpy 호환을 확인하고 Ubuntu 시스템 Python을 덮어쓰지 않는다.
 
 ## 실행 위치와 사전 확인

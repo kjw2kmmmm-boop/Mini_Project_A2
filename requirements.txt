@@ -1,5 +1,7 @@
-# Optional vision dependencies: agree versions after selecting the model.
-# Install in a separately managed venv; ROS packages use rosdep/apt.
+# Optional USB webcam/YOLO dependencies; not needed by fake/contract smoke.
+# Confirm ROS Python/venv compatibility and record tested versions in Handoff.
+# Install in the agreed vision environment, not via system Python override.
 # ultralytics
-# opencv-python
+# torch
+# opencv-python (GUI support; avoid mixing with headless alternative)
 # numpy

@@ -78,5 +78,5 @@
 <text x="630" y="691" font-size="17" font-weight="400" text-anchor="start" fill="#506a80">ROS 2 / DDS · Wi-Fi</text>
 <path d="M 1370 635 L 1370 687 L 1370 710" fill="none" stroke="#b65c1b" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#o)"/>
 <text x="1350" y="665" font-size="17" font-weight="700" text-anchor="end" fill="#b65c1b">단일 cmd_vel</text>
-<text x="48" y="1005" font-size="15" font-weight="400" text-anchor="start" fill="#506a80">목표 설계도 · 외부 웹캠 가중치 제공, 실제 추론/교정/Nav2/안전 gate는 미연동 · Monitor/도킹 준비 연동 예정</text>
+<text x="48" y="1005" font-size="15" font-weight="400" text-anchor="start" fill="#506a80">목표 설계도 · 외부 웹캠 가중치 제공, 교정 검증/Nav2/안전 gate는 미연동 · Monitor/도킹 준비 연동 예정</text>
 </svg>

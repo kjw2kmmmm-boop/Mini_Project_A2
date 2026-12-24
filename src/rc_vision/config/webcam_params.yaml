@@ -1,4 +1,4 @@
-# External fixed USB webcam. The camera driver, not the vision node, opens the device.
+# External USB webcam: fake ROS image template + separately run map YOLO adapter.
 webcam_template:
   ros__parameters:
     image_topic: ""  # Set to the actual driver topic. Contract launch uses a synthetic topic.
@@ -7,3 +7,27 @@ webcam_template:
     imgsz: 640
     device: "cpu"  # Portable starting point; choose GPU explicitly after testing.
     calibration_file: ""  # Approved pixel-to-map calibration; not supplied.
+
+# Direct USB + YOLO production-candidate adapter; not auto-started by contract launch.
+# The four points below were supplied by the team for robot2_map_v2, not validated here.
+rc_vision_node:
+  ros__parameters:
+    camera_id: -1  # Auto-probe is diagnostic only; approve an explicit calibrated device.
+    width: 640
+    height: 480
+    model_weights: "weights/webcam/yolo8n_best.pt"
+    map_id: "robot2_map_v2"
+    slam_world_pts: [4.214556, -1.497771, 4.219813, -2.549225, 5.124693, -2.588513, 5.148838, -1.580723]
+    calibration_file: "~/.ros/rc_vision/webcam_map_calibration.json"
+    calibration_output: "~/.ros/rc_vision/webcam_map_calibration.json"
+    auto_load_calibration: true
+    approved_calibration_sha256: ""  # Operator sets only after independent accuracy/map verification.
+    conf_threshold: 0.8
+    imgsz: 640
+    device: "cpu"
+    target_class_names: ["rc_car", "rccar", "rc", "car"]
+    dummy_class_names: ["dummy", "obstacle", "fake", "decoy"]
+    rc_topic: "/rc_vision/rc_car_point"
+    dummy_topic: "/rc_vision/dummy_point"
+    all_topic: "/rc_vision/target_point"
+    target_map_topic: "/rc_car/global_goal"

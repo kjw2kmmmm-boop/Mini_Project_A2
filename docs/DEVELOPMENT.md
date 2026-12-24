@@ -6,7 +6,7 @@
 
 | 담당 | Core / Node | 입력 및 출력 | 합격 근거 |
 |---|---|---|---|
-| 외부 비전 | detector.py, coordinate_transform.py, webcam_node.py | RGB → TargetMap(map) | 모델 검증, 기준점/교정 RMSE, invalid/stale |
+| 외부 비전 | webcam_yolo_node.py, webcam_map_contract.py, coordinate_transform.py | USB RGB → TargetMap(map) | 모델 검증, 기준점/교정 RMSE, invalid/stale |
 | 로봇 비전 | detector.py, coordinate_transform.py, oakd_node.py | RGB-D/CameraInfo/TF → ObserveLocal의 TargetRelative | RGB-depth 정합, 거리/각도 오차, ACQUIRE와 VERIFY 새 관측 |
 | 자율주행 | approach_goal.py, navigation_node.py, config/maps | ComputeApproach GLOBAL/PRECISE → 검증 pose, Nav2 후보 | map/TF/Costmap/footprint, 도달·회피·최종 오차 |
 | 관제/안전 | states.py, contracts.py, mission_fsm_node.py, velocity_mux_node.py | 관측·서비스·Action → 상태/permit | 순차 Goal, 실제 정지 barrier, ID/lease/timeout/최종 검증 |
@@ -26,11 +26,11 @@
 - Core 단위 테스트 → LOCALHOST mock ROS 입출력 시험 → 계약 검사 → 통합 PR, 실기능 근거 별도.
 
 ## 2. 외부 비전 (PC)
-- camera driver에서 RGB를 받고 detection model이 RC Car를 찾는다. detector.Detection은 내부값이다.
+- 실제 USB RGB를 USER PC에서 받고 팀원 YOLO가 RC Car를 찾는다. 격리 이미지 템플릿은 별도 유지한다.
 - 바닥 대표점과 calibration으로 실제 map 좌표 변환; TargetMap에서 stamp, frame, valid flag를 보존.
-- 외부 웹캠 기존 가중치는 `weights/webcam/yolo8n_best.pt`로 제공한다. `config/webcam_params.yaml`의 `model_weights`는 설치된 package share 기준 상대경로이다. 실제 추론, 대표점, 클래스 선택, 교정 검증은 팀원 제공 대상이며 템플릿은 검출하지 않는다.
-- ROS 이미지 토픽을 입력으로 사용한다. 기존 OpenCV `VideoCapture` 기반 개발 도구는 별도 검증용으로 보존할 수 있지만 어댑터에서 카메라 장치 번호를 하드코딩하지 않는다.
-- 현재 SLAM 지도가 없으므로 팀원 `webcam_yolo_node.py`는 별도 [Local 시험](WEBCAM_LOCAL.md)으로 실행한다. `coordinate_transform.pixel_to_floor`만 사용하며 `pixel_to_map`은 아직 fail-closed stub이다. Local PointStamped 및 탐지 알림용 무효 TargetMap으로 검증한다. 지도 정합 이후 기존 `webcam_node.py` 어댑터로 연결한다.
+- 외부 웹캠 기존 가중치는 `weights/webcam/yolo8n_best.pt`로 제공한다. `config/webcam_params.yaml`의 `model_weights`는 설치된 package share 기준 상대경로이다. YOLO 추론 코드는 포함하되 대표점/클래스/교정 정확도는 팀원 검증 대상이며 격리 템플릿은 검출하지 않는다.
+- 실제 비전은 OpenCV `VideoCapture`로 직접 USB 입력을 받으며 카메라 ID는 설정한다. `webcam_node.py`의 ROS 이미지 입력은 격리 계약 시험 전용이다.
+- `webcam_yolo_node.py`는 별도 [SLAM 지도 교정 시험](WEBCAM_MAP.md)으로 실행한다. `coordinate_transform.pixel_to_map`과 교정 파일 검증 helper를 사용한다. 승인 전에는 무효 TargetMap, 승인 후에는 유효 지도 관측만 발행한다.
 - 실제 모델 선택/Confidence/해상도/CPU-GPU는 검출 성능·처리 시간 검증 후 확정한다. 초기 설정 0.8/640/cpu를 실측 승인값으로 간주하지 않는다.
 ```bash
 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST ros2 run rc_vision webcam_node --ros-args -p image_topic:=/rc_car/fake/test/webcam_rgb

@@ -5,7 +5,7 @@
 ## 배치 및 책임
 | 모듈 / 실행 위치 | 책임 |
 |---|---|
-| USER PC / rc_vision | webcam node(전역), oakd node(정지 후 상대 인식) 분리. 모델은 PC에서 추론. 입력 드라이버 토픽과 모델/교정은 설정 |
+| USER PC / rc_vision | webcam_yolo_node(USB→map 직접 교정), oakd node(정지 후 상대 인식) 분리. 모델은 PC에서 추론. 장치/입력 토픽과 모델/교정은 설정 |
 | USER PC / rc_control | 미션/FSM, 요청·응답 및 Action 생명주기, stop barrier, permit, 최종 검증 |
 | USER PC / System Monitor (예정) | TargetMap/MissionStatus 구독, 작업자 Trigger 요청; 직접 속도 명령 금지 |
 | USER PC / rc_navigation | 두 단계 접근 후보 계산 및 Costmap 검증, 지도 생성/위치 추정/Nav2 설정 |
@@ -31,8 +31,8 @@ PC에 기능을 집중하되 패키지는 장치와 독립적으로 분리한다
 이전할 수 있도록 공통 계약을 유지한다. OAK-D 내장 AI 가속은 이번 초기 통합에서 요구하지 않는다.
 
 ## 구현 상태
-- 구현: 계약 v0.3 (유지), 순수 FSM/기하·유효성 helper, 독립 fail-closed 어댑터, 카메라별 설정/외부 웹캠 가중치 설치, fake/contract launch,
+- 구현: 외부 웹캠 YOLO/pixel-to-map 독립 어댑터 후보(교정 승인 필요), 계약 v0.3 (유지), 순수 FSM/기하·유효성 helper, 독립 fail-closed 어댑터, 카메라별 설정/외부 웹캠 가중치 설치, fake/contract launch,
   정적·순수 테스트 및 격리 ROS smoke 코드.
-- 미구현: 실제 detector/교정/동기 RGB-D/TF adapter, Costmap 기반 승인, 실제 관제 Action client, Detection Alert/Monitor, Dock/Undock 준비 처리,
+- 미구현: 외부 웹캠 실제 교정 정확도 승인, OAK-D detector/동기 RGB-D/TF adapter, Costmap 기반 승인, 실제 관제 Action client, Detection Alert/Monitor, Dock/Undock 준비 처리,
   로봇 정지 확인·permit producer/gate/collision monitoring 및 실물/sim launch.
 - 안전: fake/contract를 실제 데이터 기반 동작 검증으로 오인하지 않는다. 장비 연결·실제 움직임은 별도 승인과 실측 근거가 필요하다.
