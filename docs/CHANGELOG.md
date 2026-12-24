@@ -1,8 +1,9 @@
 # 통합 계약 변경 이력
 
-## 외부 웹캠 Local map 선행 단계 (ROS 계약 v0.3 유지)
-- SLAM 지도 미생성 상태 명시. 팀원이 추가한 기존 모델/Homography/검출 루프 및 원본 바이너리 보존. Local PointStamped frame=webcam_floor, 지도 TargetMap은 Detection Alert만 발행(position_valid=false, 위치 무효).
-- 로컬 교정/투영·클래스·경로 유효성 검증, 웹캠 전용 YAML, 패키지 설치 경로, P1/영상 좌측 하단 교정 파일 구분, 실패 시 무효 관측. 실제 지도 정합 및 이동은 미구현.
+## 외부 웹캠 SLAM map 직접 교정 (ROS 계약 v0.3 유지)
+- 팀원 제출 ZIP의 YOLO·4점 Homography를 통합. 웹캠 임시 로컬 설정/도구/행렬을 제거하고 map 직접 변환으로 단일화. 기존 모델 blob과 OAK-D/관제/Navigation 계약 유지.
+- 지도·카메라·해상도·교정 영역이 포함된 JSON, 승인 파일 SHA256 및 독립 검증 근거가 필요하다. 승인/검출/투영 실패 시 무효 관측. 실제 지도/장비 검증과 제어권 활성화는 미완료.
+- 이전 임시 로컬 교정 단계는 Git 이력으로만 보존하며 새 SLAM 교정으로 대체한다.
 
 ## 통합 기준 v0.4 — ROS 계약 v0.3 유지
 - 변경 범위: Mini_Project만. 팀원 핵심 알고리즘/IDL/논리 엔드포인트 및 fake/contract 안전 경계 보존.

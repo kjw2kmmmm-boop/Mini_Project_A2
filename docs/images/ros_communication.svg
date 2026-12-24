@@ -7,7 +7,7 @@
 <rect x="38" y="116" width="1724" height="770" rx="16" fill="#f8fbff" stroke="#2969b0" stroke-width="2"/>
 <text x="60" y="150" font-size="24" font-weight="700" text-anchor="start" fill="#2969b0">USER PC</text>
 <rect x="62" y="187" width="390" height="142" rx="13" fill="#eaf3ff" stroke="#2969b0" stroke-width="1.8"/>
-<text x="80" y="219" font-size="19" font-weight="700" text-anchor="start" fill="#2969b0">webcam_node</text>
+<text x="80" y="219" font-size="19" font-weight="700" text-anchor="start" fill="#2969b0">webcam_yolo_node</text>
 <text x="80" y="247" font-size="16" font-weight="400" text-anchor="start" fill="#263e55">외부 영상 / 지도 교정</text>
 <text x="80" y="270" font-size="16" font-weight="400" text-anchor="start" fill="#263e55">Topic : TargetMap</text>
 <text x="80" y="293" font-size="16" font-weight="400" text-anchor="start" fill="#263e55">/rc_car/global_goal</text>

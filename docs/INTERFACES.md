@@ -22,10 +22,10 @@
  /rc_car/fake/vision/observe_local, /rc_car/fake/navigation/compute_approach를 제공한다.
 서비스·비전 어댑터는 실패/무효만 반환하며 실제 제어권은 항상 STOP이다.
 
-### 현재 외부 웹캠 Local map 단계 (SLAM 지도 미생성)
-독립 실행 `webcam_yolo_node`는 /rc_vision/rc_car_point, /rc_vision/dummy_point, /rc_vision/target_point에서 PointStamped(frame_id=webcam_floor, m, z=0)를 발행한다. 이는 웹캠 로컬 바닥 평면이며 SLAM map 또는 Nav2 local_costmap이 아니다.
-/rc_car/global_goal은 RC Car 탐지 알림용 TargetMap으로만 발행한다. detected/confidence는 검출 상태, header.frame_id=map은 예약된 지도 계약, **position_valid는 항상 false**, position=(0,0,0)은 무효 placeholder이다. 로컬 XY를 지도 position 필드에 복사하지 않는다. 이 동작은 real/sim 및 Nav2 목표 허가를 활성화하지 않는다.
-USB 프레임의 stamp는 호스트 수신 시각이다. 실제 지도 좌표 발행 전 하드웨어 촬영 시각/ROS 시간 일치도 검증한다. 상세 [Local 검증 안내](WEBCAM_LOCAL.md).
+### 외부 웹캠 — SLAM map 직접 교정
+독립 실행 `webcam_yolo_node`는 USB RGB의 RC Car 검출과 4점 Homography로 map XY(m, z=0)를 계산한다. /rc_vision/rc_car_point, /rc_vision/dummy_point, /rc_vision/target_point는 교정 승인 이후만 발행하는 PointStamped(frame_id=map) 진단 출력이다.
+/rc_car/global_goal의 TargetMap은 기존 IDL/Topic/QoS를 유지한다. detected/confidence는 검출 상태, position_valid는 승인된 지도 교정·유효 투영·단일 RC Car 검출을 충족할 때만 true이다. 실패/미승인 시 위치는 무효이며 position=(0,0,0). 진단 점은 관제 이동 입력이 아니다. real/sim 및 실제 제어권 허가는 활성화하지 않는다.
+USB 프레임 stamp는 호스트 수신 시각이다. 실제 지도 좌표 이용 전 하드웨어 촬영 시각/ROS 시간 일치도와 지도/교정 정확도 검증이 필요하다. 상세 [웹캠 지도 교정 안내](WEBCAM_MAP.md).
 
 ## 1.1 Phase 1 추가 연동 계획 (기존 IDL 유지)
 - Detection Alert / System Monitor: Topic `/rc_car/global_goal`의 detected/position_valid/confidence/stamp 및 `/rc_car/control/status`의 상태·오류·허가를 구독하는 소비자. 탐지 알림과 유효한 이동 좌표, 실제 이동 허가를 서로 구분한다. 작업자 명령은 기존 `/rc_car/start`, `/rc_car/stop`, `/rc_car/reset`을 사용한다. 구현 예정이며 fake 네임스페이스에서는 mock/읽기 전용으로 검증한다.
@@ -36,7 +36,7 @@ USB 프레임의 stamp는 호스트 수신 시각이다. 실제 지도 좌표 �
 아래는 의미와 타입이다. 표준 이름 예시는 조사 시작점이며 실물 FQN이 아니다.
 | 입력 | 타입 | 생산 → 소비 | 시각/좌표 |
 |---|---|---|---|
-| 외부 RGB | sensor_msgs/msg/Image | PC camera driver → webcam_node | 촬영 stamp / 카메라 frame |
+| 외부 RGB | USB 프레임 (실제) / sensor_msgs/msg/Image (격리 템플릿) | PC USB → webcam_yolo_node / mock driver → webcam_node | 호스트 수신 stamp (USB) / 입력 stamp (ROS) |
 | OAK-D RGB | sensor_msgs/msg/Image | TurtleBot4 → PC oakd_node | 촬영 stamp |
 | RGB 정렬 Depth | sensor_msgs/msg/Image | TurtleBot4 → PC oakd_node | 대응 RGB stamp/pixel |
 | OAK-D CameraInfo | sensor_msgs/msg/CameraInfo | TurtleBot4 → PC oakd_node | intrinsics / optical frame |
@@ -56,7 +56,7 @@ ROS 시간 통일·시각 동기, use_sim_time은 환경에 맞춤. stamp는 실
 - header.stamp = 실제 촬영 시각, frame_id=map; detected, position_valid, confidence, position.
 - position은 RC Car의 합의된 바닥 대표점(m), 평면 z=0. 캘리브레이션 및 map 정합 후 finite 값만 유효.
 - detected && position_valid && confidence 승인 범위 && 신선한 stamp일 때만 사용.
-- 미검출/교정 실패 시 valid=false. (0,0,0) 역시 valid bit 없이는 사용하지 않는다. SLAM map이 없는 Local map 단계에서는 detected=true라도 position_valid=false이며 이동 불가.
+- 미검출/교정 실패 시 valid=false. (0,0,0) 역시 valid bit 없이는 사용하지 않는다. SLAM 지도 또는 승인된 지도 교정이 없으면 detected=true라도 position_valid=false이며 이동 불가.
 - 1차 목표는 승인 시점의 관측을 고정한다. 주행 중 새 관측으로 계속 목표를 바꾸지 않는다.
 
 ## 4. ObserveLocal / TargetRelative

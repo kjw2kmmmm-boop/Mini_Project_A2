@@ -38,9 +38,9 @@ def main():
     webcam_config = share / 'config' / 'webcam_params.yaml'
     oakd_config = share / 'config' / 'oakd_params.yaml'
     assert webcam_config.is_file() and oakd_config.is_file()
-    assert (share / 'config' / 'webcam_local_params.yaml').is_file()
-    assert (share / 'config' / 'homography.npy').is_file()
-    # The local USB/YOLO node is not started by this smoke; only installed assets are checked.
+    # The map USB/YOLO node is intentionally not started by contract smoke.
+    assert not (share / 'config' / 'webcam_local_params.yaml').exists(), 'Use a clean overlay'
+    assert not (share / 'config' / 'homography.npy').exists(), 'Use a clean overlay'
     assert not (share / 'config' / 'vision_params.yaml').exists(), 'Use a clean overlay'
     rclpy.init(args=['--ros-args', '--params-file', str(webcam_config),
                      '--params-file', str(oakd_config),
