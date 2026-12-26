@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="563" viewBox="0 0 960 563" role="img" aria-label="V3 | ROS 2 communication"><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#446987"/></marker></defs><rect width="960" height="563" rx="18" fill="#f7f9fc"/>
+<text x="30" y="37" font-family="DejaVu Sans, Arial, sans-serif" font-size="24" font-weight="700" text-anchor="start" fill="#18324b">V3 | ROS 2 communication</text>
+<text x="30" y="62" font-family="DejaVu Sans, Arial, sans-serif" font-size="14" font-weight="400" text-anchor="start" fill="#52687b">Absolute project topic + robot namespace; actual vendor velocity endpoints must be checked on site.</text>
+<rect x="30" y="102" width="245" height="81" rx="11" fill="#eaf2ff" stroke="#b9cadb" stroke-width="1.4"/>
+<text x="44" y="125" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="700" text-anchor="start" fill="#18324b">rc_vision_node (PC)</text>
+<text x="44" y="146" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#52687b">TargetMap / map / metres</text>
+<text x="44" y="164" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#52687b">USB webcam</text>
+<rect x="30" y="219" width="245" height="106" rx="11" fill="#fff3db" stroke="#b9cadb" stroke-width="1.4"/>
+<text x="44" y="242" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="700" text-anchor="start" fill="#18324b">Robot sensor topics</text>
+<text x="44" y="263" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#52687b">/robot2/oakd/rgb/.../compressed</text>
+<text x="44" y="281" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#52687b">/robot2/oakd/stereo/image_raw</text>
+<text x="44" y="299" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#52687b">/robot2/oakd/rgb/camera_info</text>
+<rect x="30" y="366" width="245" height="95" rx="11" fill="#e7f6ef" stroke="#b9cadb" stroke-width="1.4"/>
+<text x="44" y="389" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="700" text-anchor="start" fill="#18324b">Localization + robot TF</text>
+<text x="44" y="410" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#52687b">/robot2/tf, /robot2/tf_static</text>
+<text x="44" y="428" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#52687b">map → odom → base_link</text>
+<rect x="390" y="122" width="280" height="201" rx="11" fill="#eaf2ff" stroke="#b9cadb" stroke-width="1.4"/>
+<text x="404" y="145" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="700" text-anchor="start" fill="#18324b">/robot2/rc_follower (PC)</text>
+<text x="404" y="166" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#52687b">TargetMap received</text>
+<text x="404" y="184" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#52687b">OAK-D coordinates internal</text>
+<text x="404" y="202" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#52687b">Prioritize OAK-D when valid</text>
+<text x="404" y="220" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#52687b">TurtleBot4Navigator</text>
+<text x="404" y="238" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#52687b">Repeated Nav2 goals / cancel</text>
+<rect x="720" y="122" width="210" height="87" rx="11" fill="#e7f6ef" stroke="#b9cadb" stroke-width="1.4"/>
+<text x="734" y="145" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="700" text-anchor="start" fill="#18324b">Nav2 (PC)</text>
+<text x="734" y="166" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#52687b">NavigateToPose / Spin</text>
+<text x="734" y="184" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#52687b">/robot2 namespace</text>
+<rect x="720" y="270" width="210" height="76" rx="11" fill="#fff3db" stroke="#b9cadb" stroke-width="1.4"/>
+<text x="734" y="293" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="700" text-anchor="start" fill="#18324b">Robot docking</text>
+<text x="734" y="314" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#52687b">/robot2/dock</text>
+<text x="734" y="332" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#52687b">/robot2/undock</text>
+<rect x="720" y="412" width="210" height="67" rx="11" fill="#fff3db" stroke="#b9cadb" stroke-width="1.4"/>
+<text x="734" y="435" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="700" text-anchor="start" fill="#18324b">Create 3 drive path</text>
+<text x="734" y="456" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#52687b">Smoother → collision monitor</text>
+<path d="M275 143 L390 143" fill="none" stroke="#446987" stroke-width="1.7" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="283" y="131" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="700" text-anchor="start" fill="#18324b">TargetMap</text>
+<text x="30" y="199" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" font-weight="400" text-anchor="start" fill="#52687b">/rc_car/global_goal</text>
+<path d="M275 266 L390 266" fill="none" stroke="#446987" stroke-width="1.7" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M275 413 L530 413 L530 323" fill="none" stroke="#446987" stroke-width="1.7" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M670 158 L720 158" fill="none" stroke="#446987" stroke-width="1.7" stroke-linejoin="round" marker-end="url(#arrow)" marker-start="url(#arrow)"/>
+<path d="M670 295 L720 295" fill="none" stroke="#446987" stroke-width="1.7" stroke-linejoin="round" marker-end="url(#arrow)" marker-start="url(#arrow)"/>
+<path d="M825 209 L945 209 L945 444 L930 444" fill="none" stroke="#446987" stroke-width="1.7" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="32" y="515" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#52687b">Diagnostic PointStamped topics: /rc_vision/rc_car_point, /dummy_point, /target_point (same prefix).</text>
+<text x="32" y="538" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#52687b">No separate OAK-D TargetMap, ObserveLocal, ComputeApproach or MotionPermit in the V3 execution path.</text>
+</svg>

@@ -1,5 +1,13 @@
 # 통합 계약 변경 이력
 
+## kim_integrated_ws — V3 재현 문서 및 진단 개선
+
+- 원본 세 WS의 src/models/reference, mission.sh, 기존 ROS IDL/계약 및 지도/파라미터 보존.
+- README와 별도 V3 실행/ROS 구조도, 실기 기록 양식 추가. 기존 2단계 계약 문서의 적용 범위 명시.
+- 실행과 분리된 preflight, graph 조회, 원본 manifest 검사 추가. 새로운 안전 게이트나 추종 알고리즘은 추가하지 않음.
+- 실물 재시험 결과는 V3_TEST_RECORD.md에 별도 기록.
+
+
 ## 실물 연결 환경 및 기본 지도 (ROS 계약 v0.3 유지)
 - 개인 PC 연결 가이드에서 Domain 2, Fast DDS, Discovery ID 2/11811, /robot2, 실시간 기준만 팀 프로필로 선별. 실제 IP 및 개인 경로는 로컬 설정에 유지.
 - 원본 robot2_map_v2 YAML/PGM과 SHA256 설치. MAP_PATH를 기본 지도 경로로 제공하며 웹캠 map_id와 일치. 실제 좌표 정합 및 지도 운영 시험은 필요.

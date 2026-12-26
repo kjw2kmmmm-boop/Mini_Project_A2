@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="526" viewBox="0 0 960 526" role="img" aria-label="V3 | Physical system architecture"><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#446987"/></marker></defs><rect width="960" height="526" rx="18" fill="#f7f9fc"/>
+<text x="30" y="37" font-family="DejaVu Sans, Arial, sans-serif" font-size="24" font-weight="700" text-anchor="start" fill="#18324b">V3 | Physical system architecture</text>
+<text x="30" y="62" font-family="DejaVu Sans, Arial, sans-serif" font-size="14" font-weight="400" text-anchor="start" fill="#52687b">Existing team execution — ROS 2 Jazzy · Domain 2 · /robot2 · robot2_map_v2</text>
+<rect x="25" y="90" width="630" height="387" rx="14" fill="#ffffff" fill-opacity=".5" stroke="#9fb4c9" stroke-width="1.5" stroke-dasharray="5 4"/>
+<text x="39" y="115" font-family="DejaVu Sans, Arial, sans-serif" font-size="15" font-weight="700" text-anchor="start" fill="#18324b">USER PC   |   inference, localization, navigation</text>
+<rect x="690" y="90" width="245" height="387" rx="14" fill="#ffffff" fill-opacity=".5" stroke="#9fb4c9" stroke-width="1.5" stroke-dasharray="5 4"/>
+<text x="704" y="115" font-family="DejaVu Sans, Arial, sans-serif" font-size="15" font-weight="700" text-anchor="start" fill="#18324b">TurtleBot4 /robot2</text>
+<rect x="44" y="133" width="185" height="80" rx="11" fill="#eaf2ff" stroke="#b9cadb" stroke-width="1.4"/>
+<text x="58" y="156" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="700" text-anchor="start" fill="#18324b">USB webcam</text>
+<text x="58" y="177" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#52687b">YOLO + homography</text>
+<text x="58" y="195" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#52687b">map TargetMap</text>
+<rect x="278" y="133" width="350" height="97" rx="11" fill="#eaf2ff" stroke="#b9cadb" stroke-width="1.4"/>
+<text x="292" y="156" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="700" text-anchor="start" fill="#18324b">rc_follower (rc_mini_v3)</text>
+<text x="292" y="177" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#52687b">RGB-D inference / target selection</text>
+<text x="292" y="195" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#52687b">Approach, hold, search / Navigator</text>
+<text x="292" y="213" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#52687b">No direct velocity publisher</text>
+<rect x="44" y="274" width="185" height="78" rx="11" fill="#e7f6ef" stroke="#b9cadb" stroke-width="1.4"/>
+<text x="58" y="297" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="700" text-anchor="start" fill="#18324b">Map + AMCL</text>
+<text x="58" y="318" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#52687b">robot2_map_v2</text>
+<text x="58" y="336" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#52687b">map → odom</text>
+<rect x="278" y="274" width="350" height="78" rx="11" fill="#e7f6ef" stroke="#b9cadb" stroke-width="1.4"/>
+<text x="292" y="297" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="700" text-anchor="start" fill="#18324b">TurtleBot4 Nav2</text>
+<text x="292" y="318" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#52687b">Planner / controller / costmaps</text>
+<text x="292" y="336" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#52687b">Velocity smoother / collision monitor</text>
+<rect x="44" y="397" width="185" height="59" rx="11" fill="#fff" stroke="#b9cadb" stroke-width="1.4"/>
+<text x="58" y="420" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="700" text-anchor="start" fill="#18324b">RViz</text>
+<text x="58" y="441" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#52687b">Pose, scan, paths</text>
+<rect x="710" y="133" width="205" height="85" rx="11" fill="#fff3db" stroke="#b9cadb" stroke-width="1.4"/>
+<text x="724" y="156" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="700" text-anchor="start" fill="#18324b">OAK-D RGB-D</text>
+<text x="724" y="177" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#52687b">RGB compressed</text>
+<text x="724" y="195" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#52687b">Stereo depth + K</text>
+<rect x="710" y="274" width="205" height="78" rx="11" fill="#fff3db" stroke="#b9cadb" stroke-width="1.4"/>
+<text x="724" y="297" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="700" text-anchor="start" fill="#18324b">LiDAR / odom / TF</text>
+<text x="724" y="318" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#52687b">Robot sensor stream</text>
+<rect x="710" y="397" width="205" height="59" rx="11" fill="#fff3db" stroke="#b9cadb" stroke-width="1.4"/>
+<text x="724" y="420" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="700" text-anchor="start" fill="#18324b">Create 3</text>
+<text x="724" y="441" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#52687b">Drive / dock / undock</text>
+<path d="M229 174 L278 174" fill="none" stroke="#446987" stroke-width="1.7" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M710 175 L628 175" fill="none" stroke="#446987" stroke-width="1.7" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M453 230 L453 274" fill="none" stroke="#446987" stroke-width="1.7" stroke-linejoin="round" marker-end="url(#arrow)" marker-start="url(#arrow)"/>
+<text x="465" y="253" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#52687b">Action</text>
+<path d="M229 313 L278 313" fill="none" stroke="#446987" stroke-width="1.7" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M710 313 L628 313" fill="none" stroke="#446987" stroke-width="1.7" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M136 352 L136 397" fill="none" stroke="#446987" stroke-width="1.7" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M628 333 L669 333 L669 426 L710 426" fill="none" stroke="#446987" stroke-width="1.7" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M570 230 L570 252 L683 252 L683 410 L710 410" fill="none" stroke="#446987" stroke-width="1.7" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="584" y="246" font-family="DejaVu Sans, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="start" fill="#52687b">Dock action</text>
+<text x="33" y="501" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" font-weight="400" text-anchor="start" fill="#52687b">Native Nav2 / Create 3 pathway. Legacy rc_control and rc_bringup contract launch are not started.</text>
+</svg>

@@ -1,5 +1,8 @@
 # 검증 계획 — v0.3
 
+> **레거시 2단계 접근용 계약 문서 (보존).** kim_integrated_ws의 실제 V3 실행에는 [통합 실행 가이드](../INTEGRATION.md)와 [V3 실기 구조](V3_RUNTIME.md)를 우선한다.
+
+
 | 계층 | 검증 내용 | 실행 / 근거 |
 |---|---|---|
 | A | IDL/JSON/문서/엔드포인트 및 구조 이미지 | python3 scripts/check_interfaces.py |

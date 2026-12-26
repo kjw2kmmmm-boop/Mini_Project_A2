@@ -1,5 +1,8 @@
 # 시나리오 — RC Car 탐지 및 2단계 접근
 
+> **레거시 2단계 접근용 계약 문서 (보존).** kim_integrated_ws의 실제 V3 실행에는 [통합 실행 가이드](../INTEGRATION.md)와 [V3 실기 구조](V3_RUNTIME.md)를 우선한다.
+
+
 ## 범위
 TurtleBot4 Standard 1대, 외부 고정 웹캠 1대, RC Car 1대, 실내 장애물 공간.
 MVP는 미션 중 RC Car 정지 조건이다. 바닥의 실제 좌표와 지도 좌표를 맞춘다.

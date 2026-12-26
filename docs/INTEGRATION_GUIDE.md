@@ -1,5 +1,8 @@
 # 기존 기능 브랜치를 AI로 통합하는 절차
 
+> **레거시 2단계 접근용 계약 문서 (보존).** kim_integrated_ws의 실제 V3 실행에는 [통합 실행 가이드](../INTEGRATION.md)와 [V3 실기 구조](V3_RUNTIME.md)를 우선한다.
+
+
 ## 0. 입력 및 작업 기준
 팀원은 HANDOFF_TEMPLATE.md를 채운다. 반드시 다음을 고정한다.
 - 통합 저장소 URL와 기준 branch/tag 및 SHA (통합 담당자 승인본).

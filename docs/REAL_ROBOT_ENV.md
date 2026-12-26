@@ -1,5 +1,8 @@
 # TurtleBot4 실물 연결 — 팀 공통 환경 프로필
 
+> 공식 실물 연결 프로필은 그대로 사용한다. 이하의 real/sim 비활성 및 2단계 계약 설명은 기존 통합 기반을 의미한다. 이 브랜치의 V3 실행 절차는 [INTEGRATION.md](../INTEGRATION.md), 실제 인터페이스는 [V3_RUNTIME.md](V3_RUNTIME.md)를 우선한다.
+
+
 개인 연결 가이드의 실물 환경 설정을 통합용으로 선별했다. 이 프로필은 **연결 준비와 조회만** 지원한다.
 실물 센서 및 Nav2 작동 검증은 아직 진행되지 않았다. real/sim launch는 계속 비활성이며,
 기존 공통 ROS 계약(/rc_car/*, TargetMap, MotionPermit, 안전 경로)은 변경하지 않는다.

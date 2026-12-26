@@ -1,5 +1,8 @@
 # 개발 환경 / 재현 규약
 
+> **레거시 2단계 접근용 계약 문서 (보존).** kim_integrated_ws의 실제 V3 실행에는 [통합 실행 가이드](../INTEGRATION.md)와 [V3 실기 구조](V3_RUNTIME.md)를 우선한다.
+
+
 | 항목 | 기준 |
 |---|---|
 | OS, ROS, Python | Ubuntu 24.04, ROS 2 Jazzy, Python 3.12 |

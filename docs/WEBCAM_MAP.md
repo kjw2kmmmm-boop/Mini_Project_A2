@@ -1,5 +1,8 @@
 # 외부 웹캠 — SLAM 지도 좌표 교정 및 ROS 연동
 
+> 이 문서의 웹캠 교정 규칙은 V3에서도 유지한다. 기존 2단계 관제/ComputeApproach 설명은 레거시 경로이며 실제 V3에서는 TargetMap을 rc_follower가 소비한다. [V3 실행 가이드](../INTEGRATION.md) / [V3 실기 구조](V3_RUNTIME.md).
+
+
 ## 현재 범위
 
 외부 고정 USB 웹캠을 USER PC에 연결하고, 팀원이 개발한 YOLO 검출과 4점 Homography로 영상 픽셀을 SLAM 지도 `map` XY(m)로 직접 변환한다. 별도 웹캠 로컬 좌표계나 중간 변환 노드는 사용하지 않는다. 지도/교정이 준비되지 않아도 객체 탐지 알림만 제공할 수 있다. 유효한 좌표는 교정 승인 이후에만 발행한다.

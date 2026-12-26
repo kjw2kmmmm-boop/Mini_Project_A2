@@ -1,5 +1,8 @@
 # 시스템 구조 — PC 중심형 v0.3
 
+> **레거시 2단계 접근용 계약 문서 (보존).** kim_integrated_ws의 실제 V3 실행에는 [통합 실행 가이드](../INTEGRATION.md)와 [V3 실기 구조](V3_RUNTIME.md)를 우선한다.
+
+
 ![System architecture](images/system_architecture.svg)
 
 ## 배치 및 책임
