@@ -1,147 +1,108 @@
-# Mini_Project_A2 — TurtleBot4 RC Car 2단계 접근
+# Mini_Project_A2 — TurtleBot4 RC Car 추종
 
-ROKEY 협동4 미니 프로젝트 · 통합 기준 브랜치 `Mini_Project` · 통합 기준 v0.4 · ROS 계약 v0.3 유지
+ROKEY 협동4 · 통합 실행 기준 `kim_integrated_ws` · ROS 2 Jazzy / Ubuntu 24.04
 
-외부 웹카메라로 RC Car의 전역 위치를 인식하고 1차 자율주행으로 접근합니다.
-로봇이 정지하면 OAK-D RGB-D로 재인식하여 보정된 2차 접근 자세를 계산하고,
-Nav2를 재사용해 정밀 접근한 뒤 최종 거리와 방향을 확인합니다.
-**현재 외부 웹캠:** 팀원이 개발한 YOLO와 4점 Homography를 사용해 픽셀에서 SLAM 지도(`map`) XY로 직접 변환합니다. 지도/교정 파일·독립 검증 승인 전에는 탐지 알림만 유효합니다. [웹캠 지도 교정 및 실행 안내](docs/WEBCAM_MAP.md)
+팀원별 웹캠, RC Follower V3, TurtleBot4 워크스페이스를 하나로 통합한 브랜치입니다.
+외부 웹캠의 지도 좌표로 1차 접근하고, OAK-D가 가까운 RC Car를 검출하면 Nav2 목표를 갱신하여 추종합니다. 기존 팀원 알고리즘과 실행 설정을 유지합니다.
 
-Phase 1은 정지 RC Car의 2단계 접근입니다. Phase 2의 이동 객체 Tracking & Approach는 Phase 1 통합 이후 별도 계약 검토를 거쳐 추가합니다.
+> **먼저 읽기:** [통합 실행 가이드](INTEGRATION.md). 이 브랜치의 V3 실기 실행과
+> 기존 `Mini_Project`의 2단계 접근용 fake/contract 시스템은 서로 다른 실행 경로입니다.
+> 기존 IDL, FSM, 안전 허가 템플릿과 관련 문서는 보존하되 V3 실기에는 기동하지 않습니다.
+> 팀의 전체 시나리오 성공 보고와 별개로, 새 PC의 빌드·교정·실물 안전은 재확인해야 합니다.
 
-> **목적:** 완성된 로봇 제어 코드가 아니라 팀원별 단위 기능을 기존 알고리즘 그대로 연결하기 위한 공통 통합 기준입니다.
-> 현재 제공 범위는 IDL/통신 계약, 순수 FSM·기하/검증 함수, 격리된 fake 시나리오, fail-closed ROS 어댑터 및 설정 양식입니다.
-> 외부 웹캠의 실제 추론·지도 교정 코드와 모델은 포함하지만 장비 정확도 검증은 남아 있습니다. Costmap 검증·
-> Nav2 Action client·속도 안전 경로는 팀 구현 및 검증 대상입니다.
-> real/sim 실행은 아직 비활성화되며 fake/contract 모드는 로봇 속도를 발행하지 않습니다.
+## 1. 실제 V3 시스템 구조
 
-## 1. 시스템 아키텍처
-![PC-centered system architecture](docs/images/system_architecture.svg)
+![V3 실기 시스템 아키텍처](docs/images/v3_system_architecture.svg)
 
-| 실행 위치 | 역할 |
+| 위치 | 기능 |
 |---|---|
-| USER PC | 외부 웹캠 / OAK-D 비전 추론, 관제, 지도 생성, AMCL, Nav2, 접근 자세 계산, 안전 명령 경로, RViz |
-| TurtleBot4 Raspberry Pi | OAK-D·LiDAR·Odometry·TF 제공, ROS 2 통신, Create 3 명령 전달 |
-| OAK-D Pro | RGB 및 Depth 원천 센서. 초기 YOLO 추론은 PC; 카메라 내부 가속은 추후 검토 |
-| Create 3 | 실제 구동 및 자체 안전 기능 |
+| USER PC (GPU 권장) | USB 웹캠 YOLO / map 변환, V3 OAK-D RGB-D 추론 및 추종 판단, AMCL, Nav2, RViz |
+| TurtleBot4 /robot2 | OAK-D RGB-D, LiDAR, odom, TF, 도킹 및 Create 3 구동 |
+| ROS 2 | Domain 2, Fast DDS, Discovery Server ID 2/UDP 11811, 저장 지도 robot2_map_v2 |
 
-ROS 2 Jazzy / Wi-Fi / DDS. 로봇 namespace, 토픽 이름, 영상 전송 방식 및
-속도 메시지 타입은 실물 환경에서 조사하고 명시적으로 설정합니다.
-지도 생성 단계에는 SLAM Toolbox를, 운용 단계에는 저장된 지도 + AMCL + Nav2를 사용합니다.
-실물 연결 프로필은 Domain 2 / Fast DDS / Discovery Server ID 2(UDP 11811) / /robot2이며 기본 지도는 [robot2_map_v2](src/rc_navigation/maps/README.md)입니다. 실제 주소는 PC별 설정을 사용합니다. [실물 연결 가이드](docs/REAL_ROBOT_ENV.md).
+![V3 실제 ROS 2 통신](docs/images/v3_ros_communication.svg)
 
-## 2. Phase 1 기능 시나리오
-![Two-stage mission flow](docs/images/mission_flow.svg)
+실기 V3의 관제 기능은 `rc_mini_v3`의 `rc_follower` 노드가 수행합니다.
+외부 USB 웹캠은 `/rc_car/global_goal` (`rc_interfaces/msg/TargetMap`)로 지도 위치를 보내고,
+OAK-D 결과는 follower 내부에서 계산합니다. Follower는 TurtleBot4Navigator를 통해 Nav2 액션을 사용하며 직접 속도를 발행하지 않습니다.
+원본 TurtleBot4 Nav2의 velocity_smoother/collision_monitor는 유지됩니다. 기존 `rc_control` FSM/velocity mux는 이 실행 경로에 연결되어 있지 않으므로,
+독립 정지 수단·실제 속도 경로·watchdog 확인을 생략할 수 없습니다.
 
-0. 준비 단계: 센서·지도·TF·도킹 상태 확인 및 Detection Alert 표시. 명시적 START 승인 후 이동 가능한 미션을 시작합니다(현장 연동 예정).
-1. 외부 웹카메라 인식 및 pixel-to-map 교정 → 목표 객체 좌표 검증.
-2. 안전한 1차 접근 자세 계산 → Nav2 Action → 이동 결과 확인 및 실제 정지.
-3. 정지 후 OAK-D 재인식 요청 → RGB-D/TF로 상대 위치 측정 및 지도 좌표 변환.
-4. 안전한 2차 접근 자세 계산 → Nav2 Action → 이동 결과 확인 및 실제 정지.
-5. 새 OAK-D 관측으로 거리·방향 검증 → DONE 또는 실패 정지.
+## 2. 시나리오
 
-이미 승인된 최종 허용 범위 안이면 2차 이동만 생략하고 새 관측으로 최종 검증합니다.
-객체 상실·TF/교정 실패·경로 없음·이동 실패·통신/안전 이상은 정지 및 오류 보고합니다.
-Phase 1에서는 작업 중 이동 목표를 계속 갱신하거나 실시간 추종하지 않습니다. Detection Alert, System Monitor, Dock/Undock의 연동 범위와 Phase 2 계획은 [개발 단계 및 요구사항](docs/ROADMAP.md)을 참조합니다.
+![V3 실행 흐름](docs/images/v3_mission_flow.svg)
 
-## 3. 패키지와 ROS 2 통신
-![Package structure](docs/images/package_structure.svg)
+- 도크에서 웹캠의 승인된 유효 map 좌표를 기다리고, 수신 후 undock.
+- AMCL 초기 위치와 Nav2 준비를 확인하고 작업자 Enter 후 1차 접근.
+- OAK-D 2 m 이내 유효 관측을 우선하여 Nav2 목표 갱신, 상실 시 웹캠으로 복귀.
+- 근접 정지 및 재추종(기본 1.0 m / 1.3 m), 두 관측이 2초 동안 유효하지 않으면 마지막 관측점 부근에서 회전 탐색.
+- 찾으면 다시 추종하고, 찾지 못하면 정지 대기. 정상 종료는 원본 복귀/도킹 절차를 사용.
+  Ctrl+C는 비상정지가 아닙니다.
 
-![ROS 2 communication design](docs/images/ros_communication.svg)
+구체적인 통신, 구성, 파라미터와 알려진 한계는 [V3 실기 구조 및 인터페이스](docs/V3_RUNTIME.md) 참조.
 
-- Topic: 전역 관측 `/rc_car/global_goal`, 관제 상태/허가, Nav2 속도 후보.
-- Service: `/rc_car/vision/observe_local` (정지 후 ACQUIRE/VERIFY),
-  `/rc_car/navigation/compute_approach` (GLOBAL/PRECISE), 작업자 start/stop/reset.
-- Action: 표준 `/navigate_to_pose`를 **순차적으로 최대 두 번** 이용.
-- 관제만 Action Goal/Cancel/Result를 관리. 비전은 속도를 발행하지 않습니다.
-- 실제 속도는 단일 안전 출력 경로만 사용하며, 독립적인 로봇 측 timeout/안전 상태 검증 전 활성화하지 않습니다.
-- 상세 타입, frame, stamp, QoS, 오류 및 상태: [인터페이스](docs/INTERFACES.md) / [JSON 계약](docs/contracts.json).
+## 3. 패키지 구조
 
-## 4. 기능별 독립 개발 (필수)
-![Modular development workflow](docs/images/module_workflow.svg)
+| 경로 | 역할 |
+|---|---|
+| [src/rc_vision](src/rc_vision) | 외부 웹캠, SLAM map 직접 교정, TargetMap 발행 |
+| [src/rc_mini_v3](src/rc_mini_v3) | 원본 V3 follower, RGB-D 처리, 목표 갱신 및 회전 탐색 |
+| [src/rc_interfaces](src/rc_interfaces) | 공유 ROS 메시지/서비스/액션 (중복 제거한 원본 IDL) |
+| [src/rc_navigation](src/rc_navigation) | 기본 지도 및 기존 계약 템플릿 |
+| [src/dependencies](src/dependencies) | TurtleBot4 core/desktop/simulator, Create3 simulator 원본 패키지 |
+| [src/rc_control](src/rc_control), [src/rc_bringup](src/rc_bringup) | 기존 fake/contract 통합 기반 (실기 V3에서는 미기동) |
+| [src/turtlebot4_beep](src/turtlebot4_beep) | 선택적 부가 기능, 기본 V3 미기동 |
+| [models](models) | OAK-D용 모델 (웹캠 모델 경로는 rc_vision 내부) |
+| [reference](reference) | 원본 참고 코드, COLCON_IGNORE로 빌드 제외 |
 
-**통짜 코드 대신 기능 모듈과 ROS 어댑터를 분리합니다.**
+환경 의존성은 실제 성공 환경을 기준으로 유지하고, 타 팀원 코드 직접 수정은 피합니다.
+기능 변경은 담당 파트의 독립 검증 후 별도 PR에서 진행합니다.
 
-| 담당 | 작업 시작점 | 독립 검증 |
-|---|---|---|
-| 외부 비전 | [webcam_yolo_node.py](src/rc_vision/rc_vision/webcam_yolo_node.py), [webcam_map_contract.py](src/rc_vision/rc_vision/webcam_map_contract.py), [coordinate_transform.py](src/rc_vision/rc_vision/coordinate_transform.py) | 객체 검출, map 교정 오차, 유효/무효 관측 |
-| 로봇 비전 | [oakd_node.py](src/rc_vision/rc_vision/oakd_node.py), [coordinate_transform.py](src/rc_vision/rc_vision/coordinate_transform.py) | RGB-D 정합, TF, 1회 재인식·최종 검증 |
-| 자율주행 | [navigation_node.py](src/rc_navigation/rc_navigation/navigation_node.py), [approach_goal.py](src/rc_navigation/rc_navigation/approach_goal.py), config/, maps/ | GLOBAL/PRECISE 안전 목표, 지도·AMCL·Nav2 |
-| 관제 및 안전 | [states.py](src/rc_control/rc_control/states.py), [contracts.py](src/rc_control/rc_control/contracts.py), [mission_fsm_node.py](src/rc_control/rc_control/mission_fsm_node.py), [velocity_mux_node.py](src/rc_control/rc_control/velocity_mux_node.py) | 상태 전이, 정지 확인, 단일 허가, 오류 |
-| System Monitor (개발 예정) | `MissionStatus`, `TargetMap`, 작업자 Trigger 계약 | 상태·탐지 여부·오류 표시, 읽기/제어 경계 |
-| 통합 | `rc_interfaces`, `rc_bringup`, docs/tests | 공통 IDL/계약, launch/remap, 재현 및 시험 증거 |
+## 4. 빌드 및 실행
 
-### 외부 웹캠 모델 및 설정
-- [외부 웹캠 설정](src/rc_vision/config/webcam_params.yaml): 실제 USB YOLO 지도 좌표 어댑터(`rc_vision_node`)와 격리 ROS 이미지 템플릿(`webcam_template`) 설정. 직접 pixel-to-map 교정, 기준점, 장치/해상도, 승인 파일 SHA256을 지정합니다. 실물 실행·교정은 [웹캠 지도 교정 안내](docs/WEBCAM_MAP.md) 참조.
-- [OAK-D 설정](src/rc_vision/config/oakd_params.yaml): 별도 RGB/Depth/CameraInfo 및 미확정 모델 설정.
-- [가중치 관리](src/rc_vision/weights/README.md): 기존 외부 웹캠 모델 `weights/webcam/yolo8n_best.pt`만 설치. OAK-D에서 자동 재사용하지 않습니다. 팀원 검출 노드는 별도로 실행하며, 새 교정 JSON 및 실제 지도 정합·독립 오차 검증은 현장 인계 대상입니다.
+기존 성공한 PC 환경이 있으면 그대로 재사용하세요. 새 PC 또는 별도 체크아웃은
+[통합 실행 가이드](INTEGRATION.md)의 빌드 순서(팀 원본과 동일, non-symlink)를 따릅니다.
+ROS/다른 overlay가 미리 source되지 않은 별도 터미널에서 같은 venv를 활성화한 후:
 
-각 담당자는 핵심 알고리즘을 순수 함수/클래스로 두고 ROS 노드에서 입출력 변환만 수행합니다.
-모델/교정/지도/설정은 별도로 관리하고 타 파트 구현을 직접 import하지 않습니다.
-공통 계약 변경은 담당자 검토 PR로 진행하며, 기능별로 단위 시험 → 격리 ROS 시험 → 통합 시험을 진행합니다.
-
-## 5. 실행 및 검증 (ROS 2 Jazzy)
 ```bash
-source /opt/ros/jazzy/setup.bash
-rosdep install --from-paths src --ignore-src -r -y
-colcon build --symlink-install --packages-up-to rc_control rc_vision rc_navigation rc_bringup
-source install/local_setup.bash
-export ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
+cd ~/ROKEY/Mini_Project_A2   # 본인의 kim_integrated_ws 체크아웃 위치
+source ~/venvs/rokey_venv/bin/activate
+bash scripts/integrated_preflight.sh local
 ```
 
-이전 v0.2 IDL 사용 환경 또는 폐기된 웹캠/비전 설정·행렬 설치본이 있는 환경은 기존 build/install/log를 혼합하지 말고 새 작업공간에서 재빌드합니다.
-경고음 패키지 `turtlebot4_beep`는 별도 선택 기능이며 core 모드에서는 실행하지 않습니다.
+추가 환경 점검은 ROS 파일 경로, console script Python, 실제 import, 설치 코드 및 모델/지도 일치성을 검사합니다. 기존 실행은 그대로 `scripts/mission.sh`를 사용합니다.
 
-### 실물 연결 준비 (조회·설정 전용)
+| 순서 | 명령 (독립 터미널, 같은 venv) |
+|---|---|
+| 0. 읽기 전용 | `bash scripts/mission.sh real check` / `bash scripts/integrated_preflight.sh graph` |
+| 1. 위치 추정 | `bash scripts/mission.sh real localization` |
+| 2. RViz | `bash scripts/mission.sh real rviz` |
+| 3. 웹캠 | 승인된 환경변수 설정 후 `bash scripts/mission.sh real webcam` |
+| 4. Follower | 모든 현장 안전 조건 충족 후 `bash scripts/mission.sh real follower` |
+| 5. Nav2 | follower 로그 [3/4] 후 `bash scripts/mission.sh real nav2` |
 
-새 전용 터미널에서 Jazzy와 이 작업공간을 빌드/source한 뒤:
+3~5 실행 전 [승인 교정 및 정지/도킹 주의사항](INTEGRATION.md)을 확인합니다.
+실기 단계 실행은 팀의 현장 책임자 승인, 제어권, 물리 정지 수단 및 안전 확인이 필요합니다.
+별도 Gazebo 실행은 Domain 50의 `scripts/mission.sh sim ...`를 사용합니다.
+
+## 5. 수정 전후 검증
 
 ```bash
-source scripts/real_robot_env.sh
-echo "$MAP_PATH"
-ros2 topic list -t
-```
-
-[실물 연결 가이드](docs/REAL_ROBOT_ENV.md)를 확인하세요. 실제 Nav2/관제 기동 및 운동은 활성화하지 않습니다.
-Fake/contract는 Discovery Server 설정이 없는 별도 LOCALHOST 환경에서 실행합니다.
-
-### Fake: 상태 전이만 시연
-```bash
-ros2 launch rc_bringup system.launch.py mode:=fake scenario:=normal
-```
-다른 터미널(동일 환경/overlay):
-```bash
-ros2 service call /rc_car/fake/start std_srvs/srv/Trigger '{}'
-ros2 topic echo /rc_car/fake/status
-ros2 service call /rc_car/fake/stop std_srvs/srv/Trigger '{}'
-ros2 service call /rc_car/fake/reset std_srvs/srv/Trigger '{}'
-```
-
-Fake 시나리오: `normal`, `already_in_range`, `local_failure`, `global_nav_failure`,
-`precise_nav_failure`, `verification_failure`, `local_timeout`, `stop_timeout`.
-Fake의 모든 관측/이동/정지 성공은 **합성 이벤트**이며 제어 허가와 실제 움직임은 없습니다.
-
-### Contract: 독립 fail-closed 어댑터
-```bash
-ros2 launch rc_bringup system.launch.py mode:=contract
-```
-webcam, OAK-D, 접근점 템플릿만 격리 실행합니다. 두 카메라별 YAML은 설치된 package share에서 읽으며 이미지 입력은 fake 테스트 토픽,
-로컬 인식 및 접근점 서비스는 실패 응답만 반환합니다. Fake FSM과 별도의 시험입니다.
-
-### 정적·단위·ROS 통신 시험
-```bash
+python3 scripts/check_integrated_baseline.py
 python3 scripts/check_interfaces.py
 python3 -m unittest discover -s tests -v
-python3 -m compileall -q src tests
-# ROS Jazzy 전용:
-ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST python3 tests/ros_contract_smoke.py
+PYTHONPATH="$PWD/src/rc_mini_v3${PYTHONPATH:+:$PYTHONPATH}" python3 -m pytest src/rc_mini_v3/test -q
 ```
-실물/시뮬레이션은 별도 통합·안전 검증 이후 활성화합니다.
 
-## 6. 문서
-- [시나리오](docs/SCENARIO.md) · [아키텍처](docs/ARCHITECTURE.md) · [인터페이스](docs/INTERFACES.md)
-- [개발 가이드](docs/DEVELOPMENT.md) · [환경](docs/ENVIRONMENT.md) · [검증 계획](docs/TEST_PLAN.md)
-- [AI 작업 규칙](AGENTS.md) · [팀 규약](CONTRIBUTING.md) · [통합 가이드](docs/INTEGRATION_GUIDE.md) · [인계 양식](docs/HANDOFF_TEMPLATE.md)
-- [개발 단계 및 강의 요구사항 매핑](docs/ROADMAP.md) · [변경 이력](docs/CHANGELOG.md)
+- [실기 시험 및 인계 기록](docs/V3_TEST_RECORD.md): 성공한 환경/교정/설정/시험 결과를 재현하기 위한 양식.
+- `SOURCE_MANIFEST.csv`, `VALIDATION.txt`: 최초 세 WS 통합 시점의 이력입니다. 현재의 실기 성공을 증명하지 않습니다.
+- 새 진단 및 문서 개선은 원본 소스/모델/설정/실행 스크립트를 변경하지 않습니다.
 
-- [마이그레이션 매핑 및 검증 기록](docs/MIGRATION_V03.md)
+## 6. 기존 2단계 접근 계약 (보존)
+
+[기존 시나리오](docs/SCENARIO.md) · [아키텍처](docs/ARCHITECTURE.md) ·
+[인터페이스](docs/INTERFACES.md) · [JSON 계약](docs/contracts.json) ·
+[기존 시험 계획](docs/TEST_PLAN.md) · [기존 개발 규칙](AGENTS.md) · [Git 규약](CONTRIBUTING.md)
+
+이 문서의 2단계 접근, ObserveLocal/ComputeApproach, MotionPermit 및 fake START/STOP은 V3 실기에 적용된 기능이 아닙니다.
+실기/시뮬레이터와 기존 fake/contract 테스트는 별도 환경에서 실행하세요.

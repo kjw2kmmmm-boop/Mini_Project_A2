@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="598" viewBox="0 0 960 598" role="img" aria-label="V3 | Mission flow"><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#446987"/></marker></defs><rect width="960" height="598" rx="18" fill="#f7f9fc"/>
+<text x="30" y="37" font-family="DejaVu Sans, Arial, sans-serif" font-size="24" font-weight="700" text-anchor="start" fill="#18324b">V3 | Mission flow</text>
+<text x="30" y="62" font-family="DejaVu Sans, Arial, sans-serif" font-size="14" font-weight="400" text-anchor="start" fill="#52687b">Original startup and continuous following behavior — not the old two-stage approach FSM.</text>
+<rect x="30" y="100" width="263" height="80" rx="11" fill="#eaf2ff" stroke="#b9cadb" stroke-width="1.4"/>
+<text x="44" y="123" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="700" text-anchor="start" fill="#18324b">1. Docked / wait</text>
+<text x="44" y="144" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#52687b">If undocked, requests dock first.</text>
+<text x="44" y="162" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#52687b">Wait for approved webcam map goal.</text>
+<rect x="349" y="100" width="263" height="80" rx="11" fill="#eaf2ff" stroke="#b9cadb" stroke-width="1.4"/>
+<text x="363" y="123" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="700" text-anchor="start" fill="#18324b">2. Undock / initialize</text>
+<text x="363" y="144" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#52687b">Set initial pose; wait for Nav2.</text>
+<text x="363" y="162" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#52687b">Verify pose, then operator Enter.</text>
+<rect x="669" y="100" width="260" height="80" rx="11" fill="#e7f6ef" stroke="#b9cadb" stroke-width="1.4"/>
+<text x="683" y="123" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="700" text-anchor="start" fill="#18324b">3. Follow</text>
+<text x="683" y="144" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#52687b">Webcam approach, then OAK-D</text>
+<text x="683" y="162" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#52687b">priority for valid nearby target.</text>
+<path d="M293 140 L349 140" fill="none" stroke="#446987" stroke-width="1.7" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M612 140 L669 140" fill="none" stroke="#446987" stroke-width="1.7" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="669" y="250" width="260" height="84" rx="11" fill="#e7f6ef" stroke="#b9cadb" stroke-width="1.4"/>
+<text x="683" y="273" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="700" text-anchor="start" fill="#18324b">4. Hold near target</text>
+<text x="683" y="294" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#52687b">1.0 m stop distance</text>
+<text x="683" y="312" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#52687b">Resume beyond 1.3 m</text>
+<path d="M760 180 L760 250" fill="none" stroke="#446987" stroke-width="1.7" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="704" y="218" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#52687b">Near</text>
+<path d="M858 250 L858 180" fill="none" stroke="#446987" stroke-width="1.7" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="868" y="218" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#52687b">Far</text>
+<rect x="349" y="250" width="263" height="84" rx="11" fill="#fff3db" stroke="#b9cadb" stroke-width="1.4"/>
+<text x="363" y="273" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="700" text-anchor="start" fill="#18324b">5. Target lost</text>
+<text x="363" y="294" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#52687b">Both observations stale (2 s).</text>
+<text x="363" y="312" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#52687b">Use last seen location.</text>
+<path d="M669 164 L632 164 L632 292 L612 292" fill="none" stroke="#446987" stroke-width="1.7" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="424" y="216" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#52687b">Both lost (also in hold)</text>
+<rect x="30" y="250" width="263" height="103" rx="11" fill="#fff3db" stroke="#b9cadb" stroke-width="1.4"/>
+<text x="44" y="273" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="700" text-anchor="start" fill="#18324b">6. Search</text>
+<text x="44" y="294" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#52687b">Move near last position</text>
+<text x="44" y="312" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#52687b">Spin once (6.28 rad / 20 s).</text>
+<text x="44" y="330" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#52687b">Reacquired → 3. Follow</text>
+<path d="M349 292 L293 292" fill="none" stroke="#446987" stroke-width="1.7" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="30" y="414" width="263" height="84" rx="11" fill="#fff" stroke="#b9cadb" stroke-width="1.4"/>
+<text x="44" y="437" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="700" text-anchor="start" fill="#18324b">7. Wait</text>
+<text x="44" y="458" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#52687b">No detection → wait for target.</text>
+<text x="44" y="476" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#52687b">New valid target → 3. Follow</text>
+<path d="M161 353 L161 414" fill="none" stroke="#446987" stroke-width="1.7" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="175" y="385" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#52687b">Not found</text>
+<rect x="669" y="414" width="260" height="73" rx="11" fill="#fff" stroke="#b9cadb" stroke-width="1.4"/>
+<text x="683" y="437" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="700" text-anchor="start" fill="#18324b">Normal Ctrl+C</text>
+<text x="683" y="458" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#52687b">Cancel / return / dock attempt</text>
+<text x="683" y="476" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#52687b">Not an emergency stop.</text>
+<text x="32" y="542" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#52687b">Before enabling movement: verified initial pose, approved calibration, independent physical stop and control authority.</text>
+<text x="32" y="565" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#52687b">Settings are preserved from the team YAML; actual stopping distance and search behavior require real-robot verification.</text>
+</svg>
