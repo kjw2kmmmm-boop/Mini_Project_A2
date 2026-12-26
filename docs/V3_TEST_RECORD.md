@@ -9,6 +9,7 @@
 | 항목 | 실제 확인값 |
 |---|---|
 | 시험 일시 / 담당자 / 현장 책임자 | 미기록 |
+| 실행 방식 (터미널별 / 통합 Launch) 및 자동 준비 조건 및 정상 종료 서비스 확인 | 미기록 |
 | 원본 성공 커밋 / 이번 시험 커밋 / git status | 미기록 |
 | OS / ROS / Python 경로 및 버전 (console shebang 포함) | 미기록 |
 | CPU/GPU / RAM / CUDA / OpenCV / NumPy / torch / ultralytics | 미기록 |
@@ -65,7 +66,7 @@ bash scripts/integrated_preflight.sh graph
 ## 4. 유지보수 및 회귀검사
 
 - 소스 보존: `python3 scripts/check_integrated_baseline.py` (원래 manifest의 src/models/reference 파일).
-- 기존 계약: `python3 scripts/check_interfaces.py`, `python3 -m unittest discover -s tests -v`.
+- 실제 V3 정적 검사: `python3 scripts/check_interfaces.py`, `python3 -m unittest discover -s tests -v`.
 - V3 원본 helper: `PYTHONPATH="$PWD/src/rc_mini_v3${PYTHONPATH:+:$PYTHONPATH}" python3 -m pytest src/rc_mini_v3/test -q`.
-- 실제 성공 기록은 위 3절을 채워야 하며, fake/contract 통과만으로 실기 PASS라고 표시하지 않는다.
+- 실제 성공 기록은 위 3절을 채워야 하며, 격리 ROS 검사 통과만으로 실기 PASS라고 표시하지 않는다.
 - 기존 성공 환경에 운영 파일을 덮어쓰지 말고, 새 브랜치 또는 별도 worktree에서 변경 검토 후 PR.

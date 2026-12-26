@@ -1,7 +1,7 @@
 # V3 실제 실행 구조와 인터페이스
 
-기준: `kim_integrated_ws` at `04d3152a4b19353e024d7123a0048633b110e903`.
-이 문서는 현재 V3 소스의 동작을 설명한다. 공통 IDL/기존 contract를 변경하는 규격 문서는 아니다.
+기준: `kim_integrated_ws` V3 실행 소스 (원본 팀 통합 이후 정리).
+이 문서는 현재 V3의 동작과 실제 사용 인터페이스를 설명한다. 공유 IDL은 호환성을 위해 보존한다.
 
 ## 실행 담당과 경계
 
@@ -12,11 +12,10 @@
 | 근거리 RGB-D, 목표 우선순위, 추종/탐색 | `rc_mini_v3/rc_follower_node.py`, `helpers.py`, `rc_follower.yaml` | PC |
 | 지도/AMCL/Nav2/RViz | `turtlebot4_navigation`, `turtlebot4_viz` 원본 launch 및 config | PC |
 | 센서와 하부 제어 | TurtleBot4 Raspberry Pi/Create3, 기존 onboard launch | 로봇 |
-| 기존 2단계 FSM/안전 계약 | `rc_control`, `rc_bringup`, `rc_interfaces` | fake/contract용; 실기 V3 미기동 |
 
 웹캠은 픽셀에서 `map` 좌표로 직접 변환한다. V3는 별도 로컬 XY 인터페이스 없이 같은 map 좌표를 받는다.
 OAK-D는 bbox 중앙 깊이 중앙값, 카메라 내부 파라미터 K, TF를 사용하여 map 위치를 follower 내부에서 계산한다.
-기존 관제 패키지를 거치지 않고 `rc_follower`가 이동 판단 및 표준 ROS Action을 담당한다.
+V3의 `rc_follower`가 이동 판단 및 표준 ROS Action을 담당한다.
 
 ## 실제 ROS 통신
 
@@ -75,8 +74,8 @@ V3 원본은 관측 수신 시각 기반 freshness와 최신 TF를 사용한다.
 낮은 RC Car 또는 모든 장애물을 감지·회피·정지한다고 보장할 수 없다.
 추가 제어 노드나 강제적인 정지 예외/timeout 완화는 이번 개선에 포함하지 않는다.
 
-## 레거시 문서와 관계
+## 관련 문서
 
-- [기존 계약](INTERFACES.md) 및 [JSON](contracts.json): 2단계 접근용 규격과 격리 시험에만 적용.
+- [인터페이스 요약](INTERFACES.md) 및 [JSON](contracts.json): V3 사용 인터페이스 및 호환 IDL 목록.
 - [통합 실행](../INTEGRATION.md): V3의 실제 실행 순서.
 - [시험기록](V3_TEST_RECORD.md): 실제 결과를 기록하고 다음 팀원이 재현할 때 사용.

@@ -1,8 +1,9 @@
 # TODO: 저장소 관리자는 실제 Write 권한이 있는 GitHub 계정으로 주석을 해제한다.
 # /AGENTS.md @integration-owner
 # /src/rc_interfaces/ @integration-owner
-# /src/rc_control/ @integration-owner
+# /src/rc_mini_v3/ @integration-owner
 # /src/rc_bringup/ @integration-owner
+# /scripts/mission.sh @integration-owner
 # /docs/INTERFACES.md @integration-owner
 # /docs/contracts.json @integration-owner
 # /.github/ @integration-owner

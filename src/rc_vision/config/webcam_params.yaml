@@ -1,14 +1,4 @@
-# External USB webcam: fake ROS image template + separately run map YOLO adapter.
-webcam_template:
-  ros__parameters:
-    image_topic: ""  # Set to the actual driver topic. Contract launch uses a synthetic topic.
-    model_weights: "weights/webcam/yolo8n_best.pt"  # Relative to share/rc_vision.
-    conf_threshold: 0.8  # Existing vision team's initial value; verify on site.
-    imgsz: 640
-    device: "cpu"  # Portable starting point; choose GPU explicitly after testing.
-    calibration_file: ""  # Approved pixel-to-map calibration; not supplied.
-
-# Direct USB + YOLO production-candidate adapter; not auto-started by contract launch.
+# Direct USB + YOLO webcam adapter; original USB adapter (V3).
 # The four points below were supplied by the team for robot2_map_v2, not validated here.
 rc_vision_node:
   ros__parameters:

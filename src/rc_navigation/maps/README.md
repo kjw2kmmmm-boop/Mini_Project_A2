@@ -9,8 +9,7 @@
 
 두 파일 및 checksum은 rc_navigation package share/maps에 설치한다.
 `scripts/real_robot_env.sh`의 MAP_PATH는 설치된 YAML의 절대경로를 기본값으로 제공한다.
-향후 Map Server / AMCL launch는 이 경로를 명시적으로 전달한다.
-기존 system.launch.py는 fake/contract용이므로 기본 지도를 자동 로드하거나 실제 주행을 시작하지 않는다.
+`scripts/mission.sh real localization`이 Map Server / AMCL launch에 이 경로를 전달한다.
 
 지도 무결성 확인: `(cd src/rc_navigation/maps && sha256sum -c robot2_map_v2.sha256)`.
 기준 좌표는 외부 웹캠 설정의 map_id와 일치해야 한다. 이미 사용한 지도라는 이름만으로

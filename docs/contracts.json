@@ -1,8 +1,7 @@
 {
-  "version": "0.3.0-draft",
-  "namespace": "/rc_car",
-  "test_namespace": "/rc_car/fake",
-  "topic_qos": {
+  "version": "v3-runtime-description",
+  "namespace": "/robot2",
+  "project_topic_qos": {
     "reliability": "RELIABLE",
     "durability": "VOLATILE",
     "history": "KEEP_LAST",
@@ -82,201 +81,164 @@
       ]
     ]
   },
+  "active_project_idl": [
+    "msg/TargetMap.msg"
+  ],
   "endpoints": [
     {
       "kind": "topic",
       "name": "/rc_car/global_goal",
       "type": "rc_interfaces/msg/TargetMap",
       "provider": "rc_vision/webcam_yolo_node",
-      "consumer": "rc_control",
-      "frame": "map"
-    },
-    {
-      "kind": "service",
-      "name": "/rc_car/vision/observe_local",
-      "type": "rc_interfaces/srv/ObserveLocal",
-      "provider": "rc_vision/oakd_node",
-      "consumer": "rc_control",
-      "frame": "base_link"
+      "consumer": "rc_mini_v3/rc_follower"
     },
     {
       "kind": "topic",
-      "name": "/rc_car/control/status",
-      "type": "rc_interfaces/msg/MissionStatus",
-      "provider": "rc_control",
-      "consumer": "monitor"
+      "name": "/rc_vision/rc_car_point",
+      "type": "geometry_msgs/msg/PointStamped",
+      "provider": "rc_vision/webcam_yolo_node",
+      "consumer": "diagnostic"
     },
     {
       "kind": "topic",
-      "name": "/rc_car/control/permit",
-      "type": "rc_interfaces/msg/MotionPermit",
-      "provider": "rc_control",
-      "consumer": "velocity_gate"
+      "name": "/rc_vision/dummy_point",
+      "type": "geometry_msgs/msg/PointStamped",
+      "provider": "rc_vision/webcam_yolo_node",
+      "consumer": "diagnostic"
     },
     {
       "kind": "topic",
-      "name": "/rc_car/cmd_vel/nav",
+      "name": "/rc_vision/target_point",
+      "type": "geometry_msgs/msg/PointStamped",
+      "provider": "rc_vision/webcam_yolo_node",
+      "consumer": "diagnostic"
+    },
+    {
+      "kind": "topic",
+      "name": "/robot2/oakd/rgb/image_raw/compressed",
+      "type": "sensor_msgs/msg/CompressedImage",
+      "provider": "TurtleBot4",
+      "consumer": "rc_follower"
+    },
+    {
+      "kind": "topic",
+      "name": "/robot2/oakd/stereo/image_raw",
+      "type": "sensor_msgs/msg/Image",
+      "provider": "TurtleBot4",
+      "consumer": "rc_follower"
+    },
+    {
+      "kind": "topic",
+      "name": "/robot2/oakd/rgb/camera_info",
+      "type": "sensor_msgs/msg/CameraInfo",
+      "provider": "TurtleBot4",
+      "consumer": "rc_follower"
+    },
+    {
+      "kind": "topic",
+      "name": "/robot2/scan",
+      "type": "sensor_msgs/msg/LaserScan",
+      "provider": "TurtleBot4",
+      "consumer": "AMCL/Nav2"
+    },
+    {
+      "kind": "topic",
+      "name": "/robot2/odom",
+      "type": "nav_msgs/msg/Odometry",
+      "provider": "TurtleBot4",
+      "consumer": "AMCL/Nav2"
+    },
+    {
+      "kind": "topic",
+      "name": "/robot2/tf",
+      "type": "tf2_msgs/msg/TFMessage",
+      "provider": "TurtleBot4/AMCL",
+      "consumer": "PC"
+    },
+    {
+      "kind": "topic",
+      "name": "/robot2/tf_static",
+      "type": "tf2_msgs/msg/TFMessage",
+      "provider": "TurtleBot4",
+      "consumer": "PC"
+    },
+    {
+      "kind": "topic",
+      "name": "/robot2/map",
+      "type": "nav_msgs/msg/OccupancyGrid",
+      "provider": "Map Server",
+      "consumer": "PC"
+    },
+    {
+      "kind": "topic",
+      "name": "/robot2/amcl_pose",
+      "type": "geometry_msgs/msg/PoseWithCovarianceStamped",
+      "provider": "AMCL",
+      "consumer": "PC"
+    },
+    {
+      "kind": "topic",
+      "name": "/robot2/initialpose",
+      "type": "geometry_msgs/msg/PoseWithCovarianceStamped",
+      "provider": "Navigator/RViz",
+      "consumer": "AMCL"
+    },
+    {
+      "kind": "topic",
+      "name": "/robot2/cmd_vel_nav",
       "type": "geometry_msgs/msg/TwistStamped",
       "provider": "Nav2",
-      "consumer": "velocity_gate"
+      "consumer": "velocity_smoother"
     },
     {
-      "kind": "service",
-      "name": "/rc_car/navigation/compute_approach",
-      "type": "rc_interfaces/srv/ComputeApproach",
-      "provider": "rc_navigation/navigation_node",
-      "consumer": "rc_control"
+      "kind": "topic",
+      "name": "/robot2/cmd_vel_smoothed",
+      "type": "geometry_msgs/msg/TwistStamped",
+      "provider": "velocity_smoother",
+      "consumer": "collision_monitor"
+    },
+    {
+      "kind": "topic",
+      "name": "/robot2/cmd_vel",
+      "type": "geometry_msgs/msg/TwistStamped",
+      "provider": "collision_monitor",
+      "consumer": "Create 3 bridge"
     },
     {
       "kind": "action",
-      "name": "/navigate_to_pose",
+      "name": "/robot2/navigate_to_pose",
       "type": "nav2_msgs/action/NavigateToPose",
-      "provider": "Nav2",
-      "consumer": "rc_control"
+      "provider": "Nav2/robot",
+      "consumer": "rc_follower"
+    },
+    {
+      "kind": "action",
+      "name": "/robot2/spin",
+      "type": "nav2_msgs/action/Spin",
+      "provider": "Nav2/robot",
+      "consumer": "rc_follower"
+    },
+    {
+      "kind": "action",
+      "name": "/robot2/dock",
+      "type": "irobot_create_msgs/action/Dock",
+      "provider": "Nav2/robot",
+      "consumer": "rc_follower"
+    },
+    {
+      "kind": "action",
+      "name": "/robot2/undock",
+      "type": "irobot_create_msgs/action/Undock",
+      "provider": "Nav2/robot",
+      "consumer": "rc_follower"
     },
     {
       "kind": "service",
-      "name": "/rc_car/start",
+      "name": "/robot2/rc_follower/finish",
       "type": "std_srvs/srv/Trigger",
-      "provider": "rc_control",
+      "provider": "rc_follower (Launch mode)",
       "consumer": "operator"
-    },
-    {
-      "kind": "service",
-      "name": "/rc_car/stop",
-      "type": "std_srvs/srv/Trigger",
-      "provider": "rc_control",
-      "consumer": "operator"
-    },
-    {
-      "kind": "service",
-      "name": "/rc_car/reset",
-      "type": "std_srvs/srv/Trigger",
-      "provider": "rc_control",
-      "consumer": "operator"
-    },
-    {
-      "kind": "topic",
-      "name": "/cmd_vel",
-      "type": "geometry_msgs/msg/TwistStamped",
-      "provider": "final_safety_output",
-      "consumer": "robot"
     }
   ],
-  "states": [
-    "CHECKING",
-    "READY",
-    "WAIT_EXTERNAL",
-    "PLAN_GLOBAL",
-    "NAV_GLOBAL",
-    "STOP_GLOBAL",
-    "ACQUIRE_LOCAL",
-    "PLAN_PRECISE",
-    "NAV_PRECISE",
-    "STOP_PRECISE",
-    "VERIFY",
-    "DONE",
-    "STOPPED"
-  ],
-  "modes": [
-    "NAV",
-    "STOP"
-  ],
-  "error_codes": [
-    "INVALID_INPUT",
-    "INVALID_FRAME",
-    "STALE_DATA",
-    "CALIBRATION_MISSING",
-    "TF_UNAVAILABLE",
-    "NO_SAFE_APPROACH",
-    "NAV_REJECTED",
-    "NAV_FAILED",
-    "TARGET_LOST",
-    "RANGE_INVALID",
-    "TIMEOUT",
-    "CANCELLED",
-    "STOP_REQUESTED",
-    "CONTROL_LOST",
-    "UNIMPLEMENTED",
-    "INTERNAL_ERROR",
-    "VERIFY_FAILED"
-  ],
-  "real_motion_enabled": false,
-  "template_endpoints": {
-    "webcam_node": "/rc_car/fake/global_goal",
-    "oakd_node": "/rc_car/fake/vision/observe_local",
-    "navigation_node": "/rc_car/fake/navigation/compute_approach"
-  },
-  "deployment": {
-    "user_pc": [
-      "rc_vision/webcam_yolo_node (USB map adapter)",
-      "rc_vision/oakd_node",
-      "rc_control",
-      "rc_navigation",
-      "SLAM Toolbox (mapping only)",
-      "Map Server + AMCL (mission)",
-      "Nav2",
-      "velocity_gate / safety output (planned)",
-      "rc_bringup"
-    ],
-    "turtlebot4": [
-      "Raspberry Pi sensor drivers / ROS transport",
-      "OAK-D Pro RGB-D",
-      "LiDAR / odom / TF",
-      "Create 3 motor control and onboard safety"
-    ],
-    "hardware_topics": "discover and explicitly configure; no assumed namespace"
-  },
-  "observe_phases": [
-    "ACQUIRE",
-    "VERIFY"
-  ],
-  "approach_phases": [
-    "GLOBAL",
-    "PRECISE"
-  ],
-  "sensor_contracts": [
-    {
-      "name": "webcam RGB (contract template)",
-      "type": "sensor_msgs/msg/Image",
-      "provider": "mock PC camera driver",
-      "consumer": "rc_vision/webcam_node"
-    },
-    {
-      "name": "webcam RGB (USB map adapter)",
-      "type": "USB frame",
-      "provider": "fixed USB webcam on USER PC",
-      "consumer": "rc_vision/webcam_yolo_node"
-    },
-    {
-      "name": "OAK-D RGB / aligned Depth",
-      "type": "sensor_msgs/msg/Image",
-      "provider": "robot OAK-D driver",
-      "consumer": "rc_vision/oakd_node"
-    },
-    {
-      "name": "OAK-D CameraInfo",
-      "type": "sensor_msgs/msg/CameraInfo",
-      "provider": "robot OAK-D driver",
-      "consumer": "rc_vision/oakd_node"
-    },
-    {
-      "name": "LiDAR scan",
-      "type": "sensor_msgs/msg/LaserScan",
-      "provider": "robot driver",
-      "consumer": "SLAM / AMCL / Nav2"
-    },
-    {
-      "name": "odometry",
-      "type": "nav_msgs/msg/Odometry",
-      "provider": "robot driver",
-      "consumer": "AMCL / Nav2 / stop confirmation"
-    },
-    {
-      "name": "TF / TF static",
-      "type": "tf2_msgs/msg/TFMessage",
-      "provider": "robot + localization",
-      "consumer": "vision / navigation / control"
-    }
-  ]
+  "note": "Actual V3 configured endpoints; live discovery and safety require on-site verification. Shared IDL not used by V3 is kept for compatibility."
 }

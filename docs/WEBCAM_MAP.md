@@ -1,17 +1,17 @@
 # 외부 웹캠 — SLAM 지도 좌표 교정 및 ROS 연동
 
-> 이 문서의 웹캠 교정 규칙은 V3에서도 유지한다. 기존 2단계 관제/ComputeApproach 설명은 레거시 경로이며 실제 V3에서는 TargetMap을 rc_follower가 소비한다. [V3 실행 가이드](../INTEGRATION.md) / [V3 실기 구조](V3_RUNTIME.md).
+> V3에서 TargetMap은 rc_follower가 소비한다. [V3 실행 가이드](../INTEGRATION.md) / [V3 실기 구조](V3_RUNTIME.md).
 
 
 ## 현재 범위
 
 외부 고정 USB 웹캠을 USER PC에 연결하고, 팀원이 개발한 YOLO 검출과 4점 Homography로 영상 픽셀을 SLAM 지도 `map` XY(m)로 직접 변환한다. 별도 웹캠 로컬 좌표계나 중간 변환 노드는 사용하지 않는다. 지도/교정이 준비되지 않아도 객체 탐지 알림만 제공할 수 있다. 유효한 좌표는 교정 승인 이후에만 발행한다.
 
-`webcam_yolo_node`는 독립 실행하는 실제 비전 어댑터 후보이다. `webcam_node`는 별도의 synthetic ROS 이미지 입력용 fail-closed template이며 기존 fake/contract launch 동작을 유지한다. 두 노드를 동일한 실물 발행자로 동시에 실행하지 않는다. 본 PR은 SLAM/Nav2/관제 실물 실행을 활성화하지 않는다.
+`webcam_yolo_node`는 독립 실행하는 실제 외부 웹캠 노드이다. V3에서 유일한 외부 웹캠 좌표 발행자이며 동일 토픽에 중복 발행자를 두지 않는다.
 
 ## 설정 및 기준점
 
-`config/webcam_params.yaml`의 `rc_vision_node.ros__parameters`만 실제 USB 비전 노드 설정이다. 같은 파일의 `webcam_template` 섹션은 기존 계약 시험 전용이다.
+`config/webcam_params.yaml`의 `rc_vision_node.ros__parameters`만 실제 USB 비전 노드 설정이다.
 
 | 설정 | 설명 |
 |---|---|
@@ -48,7 +48,7 @@ Ubuntu 시스템 Python을 변경하지 말고 ROS Python 호환 비전 환경(O
 
 ```bash
 source /opt/ros/jazzy/setup.bash
-colcon build --symlink-install --packages-up-to rc_vision
+colcon build --packages-up-to rc_vision
 source install/local_setup.bash
 export ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
 export ROS_DOMAIN_ID=91
@@ -82,4 +82,4 @@ ros2 topic echo /rc_car/global_goal
 ros2 topic echo /rc_vision/rc_car_point
 ```
 
-기존 IDL/Topic/QoS는 유지한다. 관제는 신선한 유효 TargetMap과 START/안전 조건을 재검증하고 RC Car 중심 자체가 아니라 ComputeApproach의 이격 접근점을 Nav2 목표로 승인한다. 비전 노드는 속도 명령이나 Action을 발행하지 않는다. OAK-D의 로봇 상대 좌표와 ObserveLocal은 별도 기능이므로 변경하지 않는다.
+기존 IDL/Topic/QoS는 유지한다. rc_follower는 유효 TargetMap을 구독하여 대상 앞 이격점을 계산하며, OAK-D 관측을 내부에서 처리한다. 비전 노드는 속도 명령이나 Action을 발행하지 않는다. 실제 TF/시간 및 독립 정지 검증은 현장에서 수행한다.

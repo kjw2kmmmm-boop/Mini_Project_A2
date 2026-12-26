@@ -1,5 +1,11 @@
 # 통합 계약 변경 이력
 
+## kim_integrated_ws — 간편 실행 및 미사용 코드 정리
+
+- 기존 mission.sh를 변경하지 않고 rc_bringup V3 통합 Launch 및 자동 준비 상태 기반 단계 전환 및 정상 종료 서비스 추가.
+- V3 미사용 패키지/템플릿과 구형 설명·시험 정리. 공유 IDL, 원본 추종·비전 알고리즘 및 실기 설정 보존.
+- 새 시험 기록은 V3_TEST_RECORD.md 사용. 아래 변경 이력은 이전 버전의 역사 기록.
+
 ## kim_integrated_ws — V3 재현 문서 및 진단 개선
 
 - 원본 세 WS의 src/models/reference, mission.sh, 기존 ROS IDL/계약 및 지도/파라미터 보존.

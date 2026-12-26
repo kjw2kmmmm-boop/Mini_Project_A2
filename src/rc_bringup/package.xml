@@ -1,12 +1,13 @@
 <?xml version="1.0"?>
 <package format="3">
-  <name>rc_bringup</name><version>0.0.1</version>
-  <description>Isolated fake/contract launch and PC-centered deployment configuration</description>
+  <name>rc_bringup</name><version>0.1.0</version>
+  <description>V3 real robot scenario launch (state-gated automatic startup)</description>
   <maintainer email="todo@todo.com">rokey_a2</maintainer><license>MIT</license>
   <buildtool_depend>ament_cmake</buildtool_depend>
+  <exec_depend>ament_index_python</exec_depend>
   <exec_depend>launch</exec_depend><exec_depend>launch_ros</exec_depend>
-  <exec_depend>rc_control</exec_depend>
-  <exec_depend>rc_vision</exec_depend>
+  <exec_depend>rc_vision</exec_depend><exec_depend>rc_mini_v3</exec_depend>
   <exec_depend>rc_navigation</exec_depend>
+  <exec_depend>turtlebot4_navigation</exec_depend><exec_depend>turtlebot4_viz</exec_depend>
   <export><build_type>ament_cmake</build_type></export>
 </package>

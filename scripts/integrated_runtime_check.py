@@ -83,6 +83,14 @@ def check():
         if digest(installed) != digest(source):
             raise ValueError(f"Installed {module} differs from source; rebuild before running.")
         print(f"PASS: installed {module} matches source")
+    # Launch-only helper is used by the same installed Follower executable.
+    helper = importlib.util.find_spec('rc_mini_v3.auto_readiness')
+    if not helper or not helper.origin:
+        raise ValueError('Missing installed auto_readiness; rebuild rc_mini_v3')
+    installed = Path(helper.origin)
+    inside(installed, ROOT / 'install')
+    if digest(installed) != digest(ROOT / 'src/rc_mini_v3/rc_mini_v3/auto_readiness.py'):
+        raise ValueError('Installed auto_readiness differs from source')
     models = [
         ROOT / "models/best.pt",
         ROOT / "src/rc_vision/weights/webcam/yolo8n_best.pt",
