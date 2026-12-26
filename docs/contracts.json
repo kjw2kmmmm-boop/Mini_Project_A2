@@ -1,5 +1,5 @@
 {
-  "version": "0.3.0-draft",
+  "version": "0.5.0-draft",
   "namespace": "/rc_car",
   "test_namespace": "/rc_car/fake",
   "topic_qos": {
@@ -92,14 +92,6 @@
       "frame": "map"
     },
     {
-      "kind": "service",
-      "name": "/rc_car/vision/observe_local",
-      "type": "rc_interfaces/srv/ObserveLocal",
-      "provider": "rc_vision/oakd_node",
-      "consumer": "rc_control",
-      "frame": "base_link"
-    },
-    {
       "kind": "topic",
       "name": "/rc_car/control/status",
       "type": "rc_interfaces/msg/MissionStatus",
@@ -161,6 +153,21 @@
       "type": "geometry_msgs/msg/TwistStamped",
       "provider": "final_safety_output",
       "consumer": "robot"
+    },
+    {
+      "kind": "topic",
+      "name": "/rc_car/vision/oakd_target_map",
+      "type": "rc_interfaces/msg/TargetMap",
+      "provider": "rc_vision/oakd_tracking_node",
+      "consumer": "rc_control",
+      "frame": "map"
+    },
+    {
+      "kind": "action",
+      "name": "/spin",
+      "type": "nav2_msgs/action/Spin",
+      "provider": "Nav2",
+      "consumer": "rc_control"
     }
   ],
   "states": [
@@ -170,11 +177,10 @@
     "PLAN_GLOBAL",
     "NAV_GLOBAL",
     "STOP_GLOBAL",
-    "ACQUIRE_LOCAL",
-    "PLAN_PRECISE",
-    "NAV_PRECISE",
-    "STOP_PRECISE",
-    "VERIFY",
+    "FOLLOW",
+    "HOLD",
+    "SEARCH",
+    "WAIT_REACQUIRE",
     "DONE",
     "STOPPED"
   ],
@@ -210,7 +216,7 @@
   "deployment": {
     "user_pc": [
       "rc_vision/webcam_yolo_node (USB map adapter)",
-      "rc_vision/oakd_node",
+      "rc_vision/oakd_tracking_node",
       "rc_control",
       "rc_navigation",
       "SLAM Toolbox (mapping only)",
@@ -233,7 +239,7 @@
   ],
   "approach_phases": [
     "GLOBAL",
-    "PRECISE"
+    "FOLLOW"
   ],
   "sensor_contracts": [
     {
@@ -278,5 +284,18 @@
       "provider": "robot + localization",
       "consumer": "vision / navigation / control"
     }
-  ]
+  ],
+  "legacy_contract_only": [
+    "ObserveLocal ACQUIRE/VERIFY",
+    "TargetRelative",
+    "PRECISE (legacy only)"
+  ],
+  "preview_endpoints": {
+    "/rc_car/fake/follow_intent": "std_msgs/msg/String",
+    "/rc_car/fake/test/robot_pose": "geometry_msgs/msg/PoseStamped",
+    "/rc_car/fake/test/nav_feedback": "std_msgs/msg/String",
+    "/rc_car/fake/vision/oakd_target_map": "rc_interfaces/msg/TargetMap",
+    "/rc_car/fake/preview_compute_approach": "rc_interfaces/srv/ComputeApproach",
+    "/rc_car/fake/follow_candidate": "geometry_msgs/msg/PoseStamped"
+  }
 }

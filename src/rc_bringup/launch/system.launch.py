@@ -8,10 +8,13 @@ from launch_ros.actions import Node
 
 def launch_isolated(context):
     mode = LaunchConfiguration('mode').perform(context)
-    if mode not in ('fake', 'contract'):
-        raise RuntimeError('Only isolated fake/contract modes are implemented; sim/real are disabled')
+    if mode not in ('fake', 'contract', 'follow_preview'):
+        raise RuntimeError('Only isolated fake/contract/follow_preview modes are implemented; sim/real are disabled')
     if os.getenv('ROS_AUTOMATIC_DISCOVERY_RANGE') != 'LOCALHOST':
         raise RuntimeError('Set ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST')
+    if mode == 'follow_preview':
+        return [Node(package='rc_control', executable='follow_preview_node', output='screen'),
+                Node(package='rc_navigation', executable='follow_candidate_node', output='screen')]
     if mode == 'fake':
         return [Node(package='rc_control', executable='mission_fsm_node', output='screen',
                      parameters=[{'scenario': LaunchConfiguration('scenario')}])]

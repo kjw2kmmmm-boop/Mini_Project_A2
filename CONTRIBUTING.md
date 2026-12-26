@@ -13,7 +13,7 @@
 |---|---|
 | 통합 | src/rc_interfaces, rc_control, rc_bringup, docs, tests, .github |
 | 비전 | src/rc_vision |
-| 자율주행/정밀 접근 | src/rc_navigation (각 담당 파일 구분) |
+| 자율주행/추종 목표 | src/rc_navigation (각 담당 파일 구분) |
 | 모니터 (예정) | 별도 모듈, 기존 인터페이스 구독 및 작업자 Trigger 요청 |
 | 부가 기능 | src/turtlebot4_beep |
 

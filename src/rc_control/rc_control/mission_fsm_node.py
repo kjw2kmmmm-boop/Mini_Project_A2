@@ -10,15 +10,11 @@ from std_srvs.srv import Trigger
 from .states import MissionFSM, State
 
 GLOBAL = ['valid_external', 'global_goal_accepted', 'global_nav_succeeded', 'stop_confirmed']
-PRECISE = ['valid_local', 'precise_goal_accepted', 'precise_nav_succeeded', 'stop_confirmed']
 SCENARIOS = {
-    'normal': GLOBAL + PRECISE + ['verify_passed'],
-    'already_in_range': GLOBAL + ['local_in_tolerance', 'verify_passed'],
-    'local_failure': GLOBAL + ['local_failed'],
+    'normal': GLOBAL + ['holding', 'resume', 'target_lost', 'reacquired', 'holding', 'finish'],
+    'search_exhausted': GLOBAL + ['target_lost', 'search_exhausted'],
     'global_nav_failure': ['valid_external', 'global_goal_accepted', 'nav_failed'],
-    'precise_nav_failure': GLOBAL + ['valid_local', 'precise_goal_accepted', 'nav_failed'],
-    'verification_failure': GLOBAL + PRECISE + ['verify_failed'],
-    'local_timeout': GLOBAL + ['timeout'],
+    'follow_failure': GLOBAL + ['nav_failed'],
     'stop_timeout': GLOBAL[:-1] + ['timeout'],
 }
 

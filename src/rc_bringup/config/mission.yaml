@@ -1,14 +1,10 @@
 # Draft only; not loaded by fake/contract launch. No physical safety values approved.
 mission:
   global_approach_offset_m: null
-  precise_approach_offset_m: null
   min_safe_distance_m: null
-  final_distance_tolerance_m: null
-  final_bearing_tolerance_rad: null
   # Mission acceptance threshold; not the detector's per-camera inference threshold.
   min_confidence: null
   observation_timeout_s: null
-  local_request_timeout_s: null
   navigation_timeout_s: null
   stop_timeout_s: null
   permit_timeout_s: null
@@ -29,3 +25,13 @@ deployment:
   map_yaml: null
   # Per-camera model, inference and calibration paths: rc_vision/config/*_params.yaml.
   # Sensor names above are deployment discovery values; map explicitly to node parameters.
+
+# V3 development values for preview, not approved hardware limits.
+follow_preview:
+  stop_distance_m: 1.0
+  resume_margin_m: 0.3
+  lost_timeout_sec: 2.0
+  goal_update_min_m: 0.3
+  goal_update_period_sec: 1.0
+  search_spin_rad: 6.28
+  search_time_sec: 20.0

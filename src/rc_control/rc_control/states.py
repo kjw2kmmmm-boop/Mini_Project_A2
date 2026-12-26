@@ -1,4 +1,4 @@
-"""Pure two-stage mission FSM; no ROS or device access."""
+"""Pure approach-and-follow mission FSM; no ROS or device access."""
 from enum import Enum
 
 class State(str, Enum):
@@ -8,11 +8,10 @@ class State(str, Enum):
     PLAN_GLOBAL = 'PLAN_GLOBAL'
     NAV_GLOBAL = 'NAV_GLOBAL'
     STOP_GLOBAL = 'STOP_GLOBAL'
-    ACQUIRE_LOCAL = 'ACQUIRE_LOCAL'
-    PLAN_PRECISE = 'PLAN_PRECISE'
-    NAV_PRECISE = 'NAV_PRECISE'
-    STOP_PRECISE = 'STOP_PRECISE'
-    VERIFY = 'VERIFY'
+    FOLLOW = 'FOLLOW'
+    HOLD = 'HOLD'
+    SEARCH = 'SEARCH'
+    WAIT_REACQUIRE = 'WAIT_REACQUIRE'
     DONE = 'DONE'
     STOPPED = 'STOPPED'
 
@@ -22,13 +21,15 @@ TRANSITIONS = {
     (State.WAIT_EXTERNAL, 'valid_external'): State.PLAN_GLOBAL,
     (State.PLAN_GLOBAL, 'global_goal_accepted'): State.NAV_GLOBAL,
     (State.NAV_GLOBAL, 'global_nav_succeeded'): State.STOP_GLOBAL,
-    (State.STOP_GLOBAL, 'stop_confirmed'): State.ACQUIRE_LOCAL,
-    (State.ACQUIRE_LOCAL, 'valid_local'): State.PLAN_PRECISE,
-    (State.ACQUIRE_LOCAL, 'local_in_tolerance'): State.VERIFY,
-    (State.PLAN_PRECISE, 'precise_goal_accepted'): State.NAV_PRECISE,
-    (State.NAV_PRECISE, 'precise_nav_succeeded'): State.STOP_PRECISE,
-    (State.STOP_PRECISE, 'stop_confirmed'): State.VERIFY,
-    (State.VERIFY, 'verify_passed'): State.DONE,
+    (State.STOP_GLOBAL, 'stop_confirmed'): State.FOLLOW,
+    (State.FOLLOW, 'holding'): State.HOLD,
+    (State.HOLD, 'resume'): State.FOLLOW,
+    (State.FOLLOW, 'target_lost'): State.SEARCH,
+    (State.HOLD, 'target_lost'): State.SEARCH,
+    (State.SEARCH, 'search_exhausted'): State.WAIT_REACQUIRE,
+    (State.SEARCH, 'reacquired'): State.FOLLOW,
+    (State.WAIT_REACQUIRE, 'reacquired'): State.FOLLOW,
+    (State.HOLD, 'finish'): State.DONE,
     (State.STOPPED, 'reset'): State.CHECKING,
     (State.DONE, 'reset'): State.CHECKING,
 }
@@ -69,4 +70,4 @@ class MissionFSM:
     @property
     def requested_mode(self):
         # An abstract request, not an actual movement permit.
-        return 'NAV' if self.state in (State.NAV_GLOBAL, State.NAV_PRECISE) else 'STOP'
+        return 'NAV' if self.state in (State.NAV_GLOBAL) else 'STOP'

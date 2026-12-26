@@ -86,8 +86,7 @@ def check():
                                 f'Direct final velocity publisher: {p}:{node.lineno}')
     require(contract['topic_qos']['depth'] == 5, 'Unexpected QoS depth; review contract')
     require(contract['modes'] == ['NAV', 'STOP'], 'Only NAV/STOP modes allowed')
-    require(not any('follow' in e['name'].lower() for e in contract['endpoints']),
-            'Obsolete follow endpoint')
+    require('/rc_car/vision/oakd_target_map' in names and '/spin' in names, 'Tracking endpoints missing')
     require(not (ROOT/'src/rc_navigation/rc_navigation/follower_node.py').exists(),
             'Obsolete follower executable')
     for name in ('system_architecture', 'ros_communication', 'package_structure', 'mission_flow', 'module_workflow'):
@@ -104,7 +103,7 @@ def check():
                 require((document.parent/link.split('#')[0]).exists(),
                         f'Broken relative link: {document.name}: {link}')
     require(contract['observe_phases'] == ['ACQUIRE', 'VERIFY'], 'Local request phases drift')
-    require(contract['approach_phases'] == ['GLOBAL', 'PRECISE'], 'Approach phases drift')
+    require(contract['approach_phases'] == ['GLOBAL', 'FOLLOW'], 'Approach phases drift')
     require('velocity_mux_node = rc_control.velocity_mux_node:main' in
             (ROOT/'src/rc_control/setup.py').read_text(), 'Gate scaffold executable missing')
     require(contract['real_motion_enabled'] is False, 'Real motion must remain disabled in scaffold')

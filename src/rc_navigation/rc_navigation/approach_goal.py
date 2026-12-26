@@ -23,3 +23,8 @@ def relative_to_map_xy(robot_pose_xy_yaw, distance_m, bearing_rad):
     if distance_m <= 0 or abs(bearing_rad) > pi:
         raise ValueError('invalid range or bearing')
     return rx + distance_m*cos(yaw+bearing_rad), ry + distance_m*sin(yaw+bearing_rad)
+
+
+def follow_candidate(robot_xy, target_xy, stop_distance_m=1.0):
+    """V3 standoff candidate. Not a validated or authorized Nav2 goal."""
+    return approach_candidate(robot_xy, target_xy, stop_distance_m)

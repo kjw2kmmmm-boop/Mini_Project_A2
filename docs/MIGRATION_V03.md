@@ -1,3 +1,5 @@
+> 이전 v0.3의 역사 기록입니다. 현재 시나리오는 [V3 추종 통합](FOLLOW_INTEGRATION.md) 참조.
+
 # 통합 변경 매핑 및 검증 기록
 
 - 기준/참조: [Mini_Project_A2](https://github.com/kjw2kmmmm-boop/Mini_Project_A2/tree/Mini_Project_A2) at `ec6c2e50ff30be9ed9737d47970e0fc59ea08275`.

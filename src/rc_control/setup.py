@@ -9,9 +9,10 @@ setup(
     ],
     install_requires=['setuptools'], zip_safe=True,
     maintainer='rokey_a2', maintainer_email='todo@todo.com',
-    description='Fake mission FSM scaffold', license='MIT',
+    description='Mission FSM and isolated follow preview', license='MIT',
     entry_points={'console_scripts': [
         'mission_fsm_node = rc_control.mission_fsm_node:main',
+        'follow_preview_node = rc_control.follow_preview_node:main',
         'velocity_mux_node = rc_control.velocity_mux_node:main',
     ]},
 )

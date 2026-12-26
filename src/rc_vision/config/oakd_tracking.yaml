@@ -1,0 +1,14 @@
+/**/oakd_tracking:
+  ros__parameters:
+    model_path: ""
+    rgb_topic: ""
+    depth_topic: ""
+    camera_info_topic: ""
+    rgb_compressed: true
+    alignment_approved: false
+    target_class: rc_car
+    confidence_min: 0.5
+    detect_period_sec: 0.5
+    depth_scale: 0.832
+    depth_offset_m: 0.097
+    oakd_max_range_m: 2.0

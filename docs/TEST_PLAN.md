@@ -11,12 +11,12 @@
 
 | 케이스 | 기대 |
 |---|---|
-| normal | 두 Goal을 순서대로 가정 → VERIFY → DONE |
-| already_in_range | 2차 이동 생략, 반드시 새 최종 검증 |
-| local_failure / local_timeout | STOPPED |
-| global_nav_failure / precise_nav_failure | STOPPED |
-| stop_timeout | 정지 확인 전 다음 단계 금지, STOPPED |
-| verification_failure | STOPPED, 자동 반복 금지 |
+| normal | GLOBAL → FOLLOW/HOLD → 재탐색 및 재개 |
+| search_exhausted | WAIT_REACQUIRE, 정지 요청 |
+| follow_failure / global_nav_failure | STOPPED |
+| stop_timeout | 정지 확인 전 추종 금지 |
+| follow policy | 소스 우선순위, freshness, 갱신, hysteresis, 상실/재탐색, stop latch |
+| follow_preview | 합성 TargetMap/pose/feedback → intent/후보 service; no motion |
 | STOP / RESET | STOP 래치 및 새 사전 점검 |
 | stale/invalid/NaN/미래 stamp | 관측/permit 무효 |
 | 잘못된 motion_id | 이전 Goal 허가 거부 |
@@ -27,7 +27,7 @@
 | 웹캠 지도 교정 단위 | 승인 파일 digest, 지도·카메라·해상도 일치, 투영 영역, 무효/유효 TargetMap |
 | 실제 교정 | 기준점/미사용 검증점 map 오차 및 대표점 높이 오차 기록; 승인 전 위치 무효 확인 |
 | 실제 OAK-D | RGB-D/TF 일치, 거리/방향 오차·유효 거리, 새 관측 |
-| 실제 Nav2 | 1차/2차 접근 거리·각도·도달 오차, 실제 정지 후 재인식 |
+| 실제 Nav2 | 1차 접근 및 추종 거리·목표 갱신·회피/상실/Spin/정지 |
 | 무선 통신 이상 | 안전 정지, 장애물/센서 오류, PC 연결 끊김 및 robot command timeout |
 | 처리 성능 | PC CPU/RAM, topic bw/hz, 지연, 추론 시간, Costmap 주기 |
 

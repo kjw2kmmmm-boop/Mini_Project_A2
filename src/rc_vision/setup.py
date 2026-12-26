@@ -26,6 +26,7 @@ setup(
         'console_scripts': [
             'webcam_node = rc_vision.webcam_node:main',
             'oakd_node = rc_vision.oakd_node:main',
+            'oakd_tracking_node = rc_vision.oakd_tracking_node:main',
             'webcam_yolo_node = rc_vision.webcam_yolo_node:main',
         ],
     },

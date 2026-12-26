@@ -19,11 +19,12 @@ setup(
     zip_safe=True,
     maintainer='rokey_a2',
     maintainer_email='todo@todo.com',
-    description='Two-stage approach planning and Nav2 configuration for TurtleBot4',
+    description='Approach and follow candidate planning and Nav2 configuration for TurtleBot4',
     license='MIT',
     entry_points={
         'console_scripts': [
             'navigation_node = rc_navigation.navigation_node:main',
+            'follow_candidate_node = rc_navigation.follow_candidate_node:main',
         ],
     },
 )
