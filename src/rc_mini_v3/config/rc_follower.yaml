@@ -1,0 +1,53 @@
+# rc_follower 설정: 실제 로봇 robot2 (PC 에서 실행). 가상은 rc_follower_sim.yaml. 숫자는 소수점을 붙여 쓴다 (예: 1.0).
+# 노드 이름 앞의 /**/ 가 있어야 -r __ns:=/robot2 로 띄운 노드에도 적용된다 (12-24 확인)
+/**/rc_follower:
+  ros__parameters:
+    webcam_topic: "/rc_car/global_goal"  # 웹캠(김건영님 rc_vision_node) TargetMap. 첫 유효 위치가 출발 신호
+    # OAK-D 토픽: 앞에 / 를 안 붙이면 이름공간이 붙는다 (/robot2/oakd/...). dock 중에는 발행되지 않는다
+    rgb_topic: "oakd/rgb/image_raw/compressed"   # raw 는 Wi-Fi 로 밀려서(12-23) compressed 사용, 강사 코드와 같음
+    rgb_compressed: true
+    depth_topic: "oakd/stereo/image_raw"         # 16UC1, mm
+    camera_info_topic: "oakd/rgb/camera_info"
+    map_frame: "map"
+    base_frame: "base_link"
+
+    # OAK-D 용 모델 (웹캠 모델과 섞지 않는다). 예: ~/oakd_test/OAKD_ROS_Depth_Test/best.pt
+    model_path: ""
+    target_class: "rc_car"
+    confidence_min: 0.5
+
+    # undock 직후 로봇 자세 = 초기 위치. 방향 이름은 실제 동서남북이 아니라 dock 기준 각도:
+    #   NORTH 0°, NORTH_WEST 45°, WEST 90°, SOUTH_WEST 135°, SOUTH 180°, SOUTH_EAST 225°, EAST 270°, NORTH_EAST 315°
+    # 기본값은 강사 코드 값 [0.0, 0.0] NORTH.
+    # TODO(현장): 시뮬 소스를 보면 undock 은 0.4 m 뒤로 간 뒤 180° 돈다. dock 을 [0, 0] NORTH 로 둔 지도라면
+    #   undock 직후는 [-0.4, 0.0] SOUTH 근처다. 실제 로봇은 undock 뒤 RViz 에서 위치를 보고 정한다.
+    initial_pose_xy: [0.0, 0.0]
+    initial_direction: "NORTH"
+    wait_enter_before_go: true         # Nav2 준비 뒤 Enter 를 눌러야 출발 (RViz 위치 확인용). 시연 때는 false
+
+    # 접근. 라이다가 낮은 RC카를 못 봐서 목표를 RC카 앞에 둔다.
+    # 0.7 근거: RC카 반경 0.2 + 로봇 반경 0.19 + Nav2 도착 허용 오차 0.25 ≈ 0.64 m
+    # TODO(현장): RC카 크기, 실제 Nav2 xy_goal_tolerance 확인
+    # [12-24 수정] 0.7 → 1.0 m. 이유: 실제 주행에서 0.7 m 는 RC카와 너무 가까웠다 (현장 확인).
+    # 멈춘 뒤에는 아래 resume_margin_m 을 더한 1.3 m 보다 멀어져야 다시 따라간다
+    stop_distance_m: 1.0
+    resume_margin_m: 0.3               # 멈춘 뒤 stop_distance_m + 이만큼 멀어지면 다시 따라간다 (m)
+    goal_update_min_m: 0.3             # 목표점이 이만큼 바뀌어야 새 목표를 보낸다 (m)
+    goal_update_period_sec: 1.0        # 목표 갱신 최소 간격 (s)
+    detect_period_sec: 0.5             # OAK-D YOLO 주기 (s). 강사 3_2_d 와 같음
+    lost_timeout_sec: 2.0              # 이 시간 넘게 위치가 없으면 놓친 것. 웹캠·OAK-D 둘 다 놓치면 2차 찾기 (s)
+
+    # 2차 찾기: 마지막으로 본 곳 앞까지 간 뒤 제자리 회전 (TurtleBot4Navigator.spin = Nav2 Spin)
+    search_spin_rad: 6.28              # 한 바퀴 (rad)
+    search_time_sec: 20.0              # 회전 제한 시간 (s). TB4 nav2.yaml 회전 최대 1.0 rad/s 라 한 바퀴 약 7 s
+
+    # depth
+    roi_fraction: 0.3                  # 박스 가운데 30 % 영역의 중앙값
+    depth_min_m: 0.2                   # 강사 코드와 같은 유효 범위 (m)
+    depth_max_m: 5.0
+    # [12-24 추가] 보정한 거리가 이보다 멀면 OAK-D 위치를 안 쓴다 (m)
+    # 아래 보정식을 0.75~2.0 m 에서만 측정했기 때문. 늘리려면 먼저 2 m 밖을 줄자로 재서 보정식을 다시 구한다
+    oakd_max_range_m: 2.0
+    depth_scale: 0.832                 # 12-23 줄자 측정: 실제 거리 = 0.832 × depth + 0.097
+    depth_offset_m: 0.097
+    show_window: true

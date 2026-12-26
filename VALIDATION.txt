@@ -1,0 +1,8 @@
+.....................................                             [100%]
+37 passed, 7 subtests passed in 0.48s
+
+Source hashes: 523 verified
+Unique package names: 26
+Python AST: 46 files passed
+mission.sh bash syntax: PASS
+ROS runtime/build: NOT RUN (ROS absent)

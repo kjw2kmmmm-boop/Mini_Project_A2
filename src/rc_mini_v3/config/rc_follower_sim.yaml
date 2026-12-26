@@ -1,0 +1,25 @@
+# rc_follower 가상(Gazebo TurtleBot4) 설정. 실제 로봇과 다른 값만 적는다.
+# rc_follower.yaml 뒤에 이어서 넣는다 (뒤 파일이 앞 파일 값을 덮어씀):
+#   --params-file rc_follower.yaml --params-file rc_follower_sim.yaml
+/**:
+  ros__parameters:
+    use_sim_time: true   # 이 프로세스의 노드 모두(rc_follower, 그 안의 TurtleBot4Navigator)에 적용
+
+/**/rc_follower:
+  ros__parameters:
+    # 가상 OAK-D 토픽 (turtlebot4_gz_bringup 의 ros_gz_bridge). 가상에는 compressed 토픽이 없어서 raw 를 쓴다
+    rgb_topic: "oakd/rgb/preview/image_raw"
+    rgb_compressed: false
+    depth_topic: "oakd/rgb/preview/depth"            # 32FC1, 이미 m 단위
+    camera_info_topic: "oakd/rgb/preview/camera_info"
+
+    # 가상은 로봇이 dock 앞 (0, 0) 에 생기고, undock 하면 0.4 m 뒤로 간 뒤 180° 돈다 → [-0.4, 0.0] SOUTH 근처
+    # TODO(가상): 처음 한 번 RViz 에서 로봇 위치와 맞는지 확인
+    initial_pose_xy: [-0.4, 0.0]
+    initial_direction: "SOUTH"
+
+    # 실제 로봇 보정식(12-23 줄자 측정)은 가상 depth 에는 맞지 않는다
+    depth_scale: 1.0
+    depth_offset_m: 0.0
+    # [12-24 추가] 가상은 위 보정식을 쓰지 않으므로 거리 제한을 depth_max_m(5 m)까지 늘린다
+    oakd_max_range_m: 5.0

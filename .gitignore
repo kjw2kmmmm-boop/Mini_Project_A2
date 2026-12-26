@@ -30,3 +30,12 @@ venv/
 datasets/
 runs/
 .pytest_cache/
+
+# Integrated workspace
+/mini_project_upload*/
+/build/
+/install/
+/log/
+
+# OAK-D model
+!/models/best.pt
