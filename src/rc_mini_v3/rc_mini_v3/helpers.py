@@ -94,3 +94,13 @@ def search_step(state, task_done, far_from_last):
     if state == 'start' and far_from_last:
         return 'goto', 'going'
     return 'spin', 'spinning'
+
+
+def search_spin_rad(robot_pose, last_xy, spin_rad, last_pixel_x=None, image_width=None):
+    """마지막으로 본 위치가 로봇 기준 왼쪽이면 +spin_rad(반시계), 오른쪽이면 -spin_rad(시계)를 반환한다."""
+    if last_pixel_x is not None and image_width:
+        return abs(spin_rad) if last_pixel_x < image_width / 2.0 else -abs(spin_rad)
+    rx, ry, robot_yaw = robot_pose
+    target_yaw = math.atan2(last_xy[1] - ry, last_xy[0] - rx)
+    diff = math.remainder(target_yaw - robot_yaw, math.tau)
+    return -abs(spin_rad) if diff < 0.0 else abs(spin_rad)

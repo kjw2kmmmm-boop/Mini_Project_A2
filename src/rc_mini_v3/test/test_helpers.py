@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from rc_mini_v3.helpers import (approach_pose, approach_step, best_box, box_depth_m, goal_changed,
-                                pixel_to_camera, search_step)
+                                pixel_to_camera, search_spin_rad, search_step)
 
 
 def _result(boxes, names):
@@ -79,3 +79,10 @@ def test_search_goes_to_last_seen_then_spins_then_waits():
 
 def test_search_spins_at_once_when_already_near():
     assert search_step('start', True, False) == ('spin', 'spinning')
+
+
+def test_search_spin_rad_chooses_left_or_right():
+    assert search_spin_rad((0.0, 0.0, 0.0), (1.0, 1.0), 6.28) == pytest.approx(6.28)
+    assert search_spin_rad((0.0, 0.0, 0.0), (1.0, -1.0), 6.28) == pytest.approx(-6.28)
+    assert search_spin_rad((0.0, 0.0, 0.0), (1.0, -1.0), 6.28, last_pixel_x=100, image_width=640) == pytest.approx(6.28)
+    assert search_spin_rad((0.0, 0.0, 0.0), (1.0, 1.0), 6.28, last_pixel_x=500, image_width=640) == pytest.approx(-6.28)

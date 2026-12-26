@@ -43,7 +43,7 @@ from turtlebot4_navigation.turtlebot4_navigator import TurtleBot4Directions, Tur
 from ultralytics import YOLO
 
 from rc_mini_v3.helpers import (approach_pose, approach_step, best_box, box_depth_m, goal_changed,
-                                pixel_to_camera, search_step)
+                                pixel_to_camera, search_spin_rad, search_step)
 
 WINDOW = 'RC Follower (OAK-D)'
 
@@ -94,6 +94,7 @@ class RcFollower(Node):
         self.frame = None      # (rgb, depth_m, depth frame_id, 받은 시각 s)
         self.webcam = None     # ((x, y), 받은 시각 s)  웹캠이 본 RC카
         self.oakd = None       # ((x, y), 받은 시각 s)  OAK-D가 본 RC카
+        self.last_oakd_px = None  # (박스 중심 x, 이미지 가로폭, 받은 시각 s)
         self.view = None       # 화면에 띄울 영상
         self.holding = False   # RC카 가까이에서 멈춰 기다리는 중
         self.last_goal = None  # 마지막으로 보낸 목표 (x, y, yaw). None = 진행 중인 목표 없음
@@ -194,9 +195,10 @@ class RcFollower(Node):
             return
         rgb, depth_m, frame_id, received_sec = self.frame
         self.view = rgb.copy()
-        box = best_box(self.model(rgb, verbose=False)[0], self.target_class, self.confidence_min)
+        box = best_box(self.model.track(rgb, persist=True, tracker='bytetrack.yaml', verbose=False)[0], self.target_class, self.confidence_min)
         if box is None:
             return
+        self.last_oakd_px = ((box[0] + box[2]) / 2.0, rgb.shape[1], received_sec)
         cv2.rectangle(self.view, box[:2], box[2:4], (0, 0, 255), 2)
         # depth 영상 크기가 RGB 와 다르면 박스를 depth 크기에 맞춘다
         scale_u, scale_v = depth_m.shape[1] / rgb.shape[1], depth_m.shape[0] / rgb.shape[0]
@@ -240,13 +242,19 @@ class RcFollower(Node):
                 return seen[0]
         return None
 
-    def robot_xy(self):
+    def robot_pose(self):
         try:
             t = self.tf_buffer.lookup_transform(self.map_frame, self.base_frame, Time())
         except TransformException as error:
             self.get_logger().warn(f'로봇 위치 TF 없음: {error}', throttle_duration_sec=2.0)
             return None
-        return t.transform.translation.x, t.transform.translation.y
+        q = t.transform.rotation
+        yaw = math.atan2(2.0 * (q.w * q.z + q.x * q.y), 1.0 - 2.0 * (q.y * q.y + q.z * q.z))
+        return t.transform.translation.x, t.transform.translation.y, yaw
+
+    def robot_xy(self):
+        pose = self.robot_pose()
+        return None if pose is None else pose[:2]
 
     def approach(self, now_sec):
         """RC카 앞 목표를 보내거나 갱신하고, 가까우면 멈춘다."""
@@ -293,9 +301,10 @@ class RcFollower(Node):
         if self.search_state is None:
             self.get_logger().warn('RC카가 웹캠과 OAK-D 에서 사라졌습니다 → 찾기 시작')
             self.search_state, self.holding, self.last_goal = 'start', False, None
-        robot = self.robot_xy()
-        if robot is None:
+        pose = self.robot_pose()
+        if pose is None:
             return
+        robot = pose[:2]
         seen = [s for s in (self.oakd, self.webcam) if s is not None]  # 웹캠 위치로 출발했으니 비지 않는다
         last_xy = max(seen, key=lambda s: s[1])[0]  # 가장 최근에 본 곳
         far = math.dist(robot, last_xy) > self.stop_distance_m + self.resume_margin_m
@@ -305,8 +314,13 @@ class RcFollower(Node):
             goal = approach_pose(robot, last_xy, self.stop_distance_m)
             self.navigator.goToPose(self.navigator.getPoseStamped(goal[:2], math.degrees(goal[2])))
         elif action == 'spin':
-            self.get_logger().info(f'제자리에서 {math.degrees(self.search_spin_rad):.0f}° 돌며 OAK-D 로 찾습니다')
-            self.navigator.spin(spin_dist=self.search_spin_rad, time_allowance=int(self.search_time_sec))
+            use_px = (self.last_oakd_px is not None
+                      and (self.webcam is None or self.last_oakd_px[2] >= self.webcam[1]))
+            px_x, img_w = self.last_oakd_px[:2] if use_px else (None, None)
+            spin_rad = search_spin_rad(pose, last_xy, self.search_spin_rad, px_x, img_w)
+            direction = '왼쪽' if spin_rad >= 0 else '오른쪽'
+            self.get_logger().info(f'제자리에서 {direction}으로 {math.degrees(abs(spin_rad)):.0f}° 돌며 OAK-D 로 찾습니다')
+            self.navigator.spin(spin_dist=spin_rad, time_allowance=int(self.search_time_sec))
         elif self.search_state == 'waiting':
             self.get_logger().warn('한 바퀴 돌아도 못 찾아 멈춥니다. 웹캠에서 RC카 위치를 기다립니다',
                                    throttle_duration_sec=10.0)
