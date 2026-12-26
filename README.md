@@ -5,10 +5,8 @@ ROKEY 협동4 · 통합 실행 기준 `kim_integrated_ws` · ROS 2 Jazzy / Ubunt
 팀원별 웹캠, RC Follower V3, TurtleBot4 워크스페이스를 하나로 통합한 브랜치입니다.
 외부 웹캠의 지도 좌표로 1차 접근하고, OAK-D가 가까운 RC Car를 검출하면 Nav2 목표를 갱신하여 추종합니다. 기존 팀원 알고리즘과 실행 설정을 유지합니다.
 
-> **먼저 읽기:** [통합 실행 가이드](INTEGRATION.md). 이 브랜치의 V3 실기 실행과
-> 기존 `Mini_Project`의 2단계 접근용 fake/contract 시스템은 서로 다른 실행 경로입니다.
-> 기존 IDL, FSM, 안전 허가 템플릿과 관련 문서는 보존하되 V3 실기에는 기동하지 않습니다.
-> 팀의 전체 시나리오 성공 보고와 별개로, 새 PC의 빌드·교정·실물 안전은 재확인해야 합니다.
+> **먼저 읽기:** [통합 실행 가이드](INTEGRATION.md). 실기 V3 전용 통합 구조입니다.
+> 이전 팀의 실제 구동 경로를 유지하며, 새로운 PC의 빌드·교정 및 실물 안전은 재확인해야 합니다.
 
 ## 1. 실제 V3 시스템 구조
 
@@ -25,7 +23,7 @@ ROKEY 협동4 · 통합 실행 기준 `kim_integrated_ws` · ROS 2 Jazzy / Ubunt
 실기 V3의 관제 기능은 `rc_mini_v3`의 `rc_follower` 노드가 수행합니다.
 외부 USB 웹캠은 `/rc_car/global_goal` (`rc_interfaces/msg/TargetMap`)로 지도 위치를 보내고,
 OAK-D 결과는 follower 내부에서 계산합니다. Follower는 TurtleBot4Navigator를 통해 Nav2 액션을 사용하며 직접 속도를 발행하지 않습니다.
-원본 TurtleBot4 Nav2의 velocity_smoother/collision_monitor는 유지됩니다. 기존 `rc_control` FSM/velocity mux는 이 실행 경로에 연결되어 있지 않으므로,
+원본 TurtleBot4 Nav2의 velocity_smoother/collision_monitor는 유지됩니다. 독립적인 프로젝트 안전 게이트를 추가한 구조는 아니므로,
 독립 정지 수단·실제 속도 경로·watchdog 확인을 생략할 수 없습니다.
 
 ## 2. 시나리오
@@ -45,13 +43,12 @@ OAK-D 결과는 follower 내부에서 계산합니다. Follower는 TurtleBot4Nav
 
 | 경로 | 역할 |
 |---|---|
+| [src/rc_bringup](src/rc_bringup) | V3 실기 ROS 2 Launch 통합 실행 |
 | [src/rc_vision](src/rc_vision) | 외부 웹캠, SLAM map 직접 교정, TargetMap 발행 |
 | [src/rc_mini_v3](src/rc_mini_v3) | 원본 V3 follower, RGB-D 처리, 목표 갱신 및 회전 탐색 |
 | [src/rc_interfaces](src/rc_interfaces) | 공유 ROS 메시지/서비스/액션 (중복 제거한 원본 IDL) |
-| [src/rc_navigation](src/rc_navigation) | 기본 지도 및 기존 계약 템플릿 |
+| [src/rc_navigation](src/rc_navigation) | 기본 지도 설치 및 공급 |
 | [src/dependencies](src/dependencies) | TurtleBot4 core/desktop/simulator, Create3 simulator 원본 패키지 |
-| [src/rc_control](src/rc_control), [src/rc_bringup](src/rc_bringup) | 기존 fake/contract 통합 기반 (실기 V3에서는 미기동) |
-| [src/turtlebot4_beep](src/turtlebot4_beep) | 선택적 부가 기능, 기본 V3 미기동 |
 | [models](models) | OAK-D용 모델 (웹캠 모델 경로는 rc_vision 내부) |
 | [reference](reference) | 원본 참고 코드, COLCON_IGNORE로 빌드 제외 |
 
@@ -70,7 +67,27 @@ source ~/venvs/rokey_venv/bin/activate
 bash scripts/integrated_preflight.sh local
 ```
 
-추가 환경 점검은 ROS 파일 경로, console script Python, 실제 import, 설치 코드 및 모델/지도 일치성을 검사합니다. 기존 실행은 그대로 `scripts/mission.sh`를 사용합니다.
+추가 환경 점검은 ROS 파일 경로, console script Python, 실제 import, 설치 코드 및 모델/지도 일치성을 검사합니다.
+
+### 방법 A — ROS 2 Launch 간편 실행
+
+새 터미널에서 같은 venv를 활성화하고 실행한다.
+
+```bash
+bash scripts/run_real_scenario.sh authorize_motion:=true
+```
+
+공식 실기 환경을 로드한 후 `ros2 launch rc_bringup system.launch.py authorize_motion:=true`를 실행한다.
+이미 환경/교정을 설정한 셸에서는 Launch 명령을 직접 실행할 수 있다.
+`rviz:=false` 옵션으로 별도 RViz를 사용할 수 있다. tmux/zenity 설치 불필요. 승인된 교정 환경변수 및 현장 확인이 선행되어야 한다.
+
+기존 순서를 유지하며 도크·유효 웹캠 좌표, undock 결과, Nav2·AMCL·TF·센서·속도 경로 준비 상태를 자동 확인한다.
+정상 복귀·도킹은 `/robot2/rc_follower/finish` 서비스로 요청한다. Launch Ctrl+C는 비상정지가 아니다.
+[간편 실행 및 종료 방법](docs/QUICK_RUN.md).
+
+### 방법 B — 기존 터미널별 실행
+
+기존 `scripts/mission.sh` 사용법은 동일합니다.
 
 | 순서 | 명령 (독립 터미널, 같은 venv) |
 |---|---|
@@ -96,13 +113,4 @@ PYTHONPATH="$PWD/src/rc_mini_v3${PYTHONPATH:+:$PYTHONPATH}" python3 -m pytest sr
 
 - [실기 시험 및 인계 기록](docs/V3_TEST_RECORD.md): 성공한 환경/교정/설정/시험 결과를 재현하기 위한 양식.
 - `SOURCE_MANIFEST.csv`, `VALIDATION.txt`: 최초 세 WS 통합 시점의 이력입니다. 현재의 실기 성공을 증명하지 않습니다.
-- 새 진단 및 문서 개선은 원본 소스/모델/설정/실행 스크립트를 변경하지 않습니다.
-
-## 6. 기존 2단계 접근 계약 (보존)
-
-[기존 시나리오](docs/SCENARIO.md) · [아키텍처](docs/ARCHITECTURE.md) ·
-[인터페이스](docs/INTERFACES.md) · [JSON 계약](docs/contracts.json) ·
-[기존 시험 계획](docs/TEST_PLAN.md) · [기존 개발 규칙](AGENTS.md) · [Git 규약](CONTRIBUTING.md)
-
-이 문서의 2단계 접근, ObserveLocal/ComputeApproach, MotionPermit 및 fake START/STOP은 V3 실기에 적용된 기능이 아닙니다.
-실기/시뮬레이터와 기존 fake/contract 테스트는 별도 환경에서 실행하세요.
+- 활성 V3 추종 알고리즘, 모델, 지도, Nav2/추종 설정과 기존 실행 스크립트는 보존합니다. Launch 모드 자동 준비 상태 확인 및 종료 경로를 추가했습니다. [정리 범위/검증](docs/V3_CLEANUP.md).

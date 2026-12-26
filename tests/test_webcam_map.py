@@ -8,7 +8,6 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src/rc_vision"))
-sys.path.insert(0, str(ROOT / "src/rc_control"))
 
 from rc_vision.coordinate_transform import normalize_homography, pixel_to_map
 from rc_vision.webcam_map_contract import (
@@ -16,7 +15,6 @@ from rc_vision.webcam_map_contract import (
     quadrilateral, read_calibration, resolve_package_path, save_calibration,
     validate_calibration,
 )
-from rc_control.contracts import valid_map
 
 # Synthetic geometry only; not a measurement of the team's camera.
 PIXELS = [(10, 10), (110, 10), (110, 110), (10, 110)]
@@ -98,11 +96,6 @@ class MapWebcamTests(unittest.TestCase):
             self.assertEqual(msg.header.stamp, 10.)
             xyz = (msg.position.x, msg.position.y, msg.position.z)
             self.assertEqual(xyz, (4.2, -1.7, 0.) if valid else (0., 0., 0.))
-            args = dict(detected=msg.detected, position_valid=msg.position_valid,
-                        confidence=msg.confidence, xyz=xyz, frame_id=msg.header.frame_id,
-                        stamp_s=10., timeout_s=.5, min_confidence=.6)
-            self.assertEqual(valid_map(**args, now_s=10.1), valid)
-            self.assertFalse(valid_map(**args, now_s=11.))
 
     def test_class_allowlist_and_weight_path(self):
         self.assertEqual(classify("RC car", ["rc_car"], ["dummy"]), "rc")

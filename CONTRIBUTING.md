@@ -1,23 +1,19 @@
-# 팀 Git 규약
-1. 통합 담당자가 승인한 기준 branch/tag 및 SHA에서 feat/<part> 또는 integrate/<part>-<sha> 생성.
-2. 다른 팀원 소스 URL/branch/SHA는 읽기 전용 참조. 필요한 코드만 이전한다.
-3. 맡은 패키지를 수정한다. AGENTS.md, rc_interfaces, rc_control, rc_bringup, docs/INTERFACES.md,
-   docs/contracts.json, .github, check_interfaces.py 변경은 통합 담당자 승인 필요.
-4. IDL 변경 시 producer/consumer, 전체 재빌드, 문서, JSON 및 시험을 함께 변경.
-5. main 및 합의된 통합 기준 브랜치에 직접 push/force push 금지. 검토 후 PR 한 건씩 squash 병합.
-6. 다른 파트 구현 직접 import 금지. ROS interface 및 명시적인 dependencies 사용.
-7. 키·비밀번호·개인 IP·실제 영상·build/install/log 제외. 기존 외부 웹캠 가중치만 보존하며 승인 없는 추가 가중치 업로드는 금지.
-8. 실물 운동 및 sim/real 활성화는 통합 승인과 현장 안전검증 전에는 금지.
+# 팀 Git 규약 — V3
+
+1. 통합 담당자가 승인한 kim_integrated_ws 기준 SHA에서 새 feat/fix/docs 브랜치 생성.
+2. 팀원 알고리즘, 모델, 지도, namespace 및 기존 실행 순서는 유지한다.
+3. 공용 IDL/계약, Follower, vendor 코드와 실제 주행 설정은 담당자 승인 후 별도 PR.
+4. 개발 파트별 독립 시험 → 원본 자산 검사/정적 검사 → 현장 검증(별도 승인).
+5. 실제 IP, 비밀번호, 개인 교정 JSON, build/install/log, 신규 모델은 무단 커밋하지 않는다.
+6. main 및 통합 기준 직접 push/force push 금지. review 후 PR 병합.
+7. PR에 기준 SHA, 변경 범위, 테스트 PASS/FAIL/SKIP 및 미검증 항목 기록.
 
 | 담당 | 경로 |
 |---|---|
-| 통합 | src/rc_interfaces, rc_control, rc_bringup, docs, tests, .github |
-| 비전 | src/rc_vision |
-| 자율주행/정밀 접근 | src/rc_navigation (각 담당 파일 구분) |
-| 모니터 (예정) | 별도 모듈, 기존 인터페이스 구독 및 작업자 Trigger 요청 |
-| 부가 기능 | src/turtlebot4_beep |
+| 웹캠 | src/rc_vision |
+| 추종/OAK-D | src/rc_mini_v3 |
+| 지도 | src/rc_navigation/maps |
+| 인터페이스/환경 | src/rc_interfaces, src/rc_bringup, scripts, docs, tests |
+| TurtleBot4 원본 의존성 | src/dependencies (변경 최소화) |
 
-커밋: feat(scope): description / fix(scope): description / docs: description.
-PR은 source/base SHA와 매핑표, 의존성, 실행법, 테스트 증거 및 미검증 항목 포함.
-CODEOWNERS는 실제 Write 권한 계정 합의 후 설정한다. 주석 예시는 보호를 강제하지 않는다.
-저장소 관리자만 branch protection/ruleset 활성화. 현재 설정 적용 여부를 별도로 확인한다.
+실기 실행은 [INTEGRATION.md](INTEGRATION.md), 검증은 [V3_TEST_RECORD.md](docs/V3_TEST_RECORD.md) 참조.

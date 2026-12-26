@@ -45,5 +45,5 @@
 <path d="M628 333 L669 333 L669 426 L710 426" fill="none" stroke="#446987" stroke-width="1.7" stroke-linejoin="round" marker-end="url(#arrow)"/>
 <path d="M570 230 L570 252 L683 252 L683 410 L710 410" fill="none" stroke="#446987" stroke-width="1.7" stroke-linejoin="round" marker-end="url(#arrow)"/>
 <text x="584" y="246" font-family="DejaVu Sans, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="start" fill="#52687b">Dock action</text>
-<text x="33" y="501" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" font-weight="400" text-anchor="start" fill="#52687b">Native Nav2 / Create 3 pathway. Legacy rc_control and rc_bringup contract launch are not started.</text>
+<text x="33" y="501" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" font-weight="400" text-anchor="start" fill="#52687b">Native Nav2 / Create 3 pathway; rc_follower is the scenario controller.</text>
 </svg>

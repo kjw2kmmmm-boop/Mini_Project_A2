@@ -3,7 +3,7 @@
 <package format="3">
   <name>rc_vision</name>
   <version>0.0.1</version>
-  <description>YOLO detection package for webcam and TurtleBot4 OAK-D</description>
+  <description>External webcam YOLO and map coordinates</description>
   <maintainer email="todo@todo.com">rokey_a2</maintainer>
   <license>MIT</license>
   <depend>rclpy</depend>

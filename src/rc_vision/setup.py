@@ -11,7 +11,6 @@ setup(
     data_files=[
         ('share/ament_index/resource_index/packages', ['resource/' + package_name]),
         ('share/' + package_name, ['package.xml']),
-        (os.path.join('share', package_name, 'launch'), glob('launch/*.launch.py')),
         (os.path.join('share', package_name, 'config'), glob('config/*.yaml')),
         (os.path.join('share', package_name, 'weights', 'webcam'),
          ['weights/webcam/yolo8n_best.pt']),
@@ -20,12 +19,10 @@ setup(
     zip_safe=True,
     maintainer='rokey_a2',
     maintainer_email='todo@todo.com',
-    description='YOLO detection package for webcam and TurtleBot4 OAK-D',
+    description='External webcam YOLO and map coordinates',
     license='MIT',
     entry_points={
         'console_scripts': [
-            'webcam_node = rc_vision.webcam_node:main',
-            'oakd_node = rc_vision.oakd_node:main',
             'webcam_yolo_node = rc_vision.webcam_yolo_node:main',
         ],
     },

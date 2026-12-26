@@ -6,7 +6,7 @@ if [ "${ROS_DISTRO:-}" != "jazzy" ]; then
   exit 1
 fi
 python3 --version
-for pkg in rc_interfaces rc_control rc_vision rc_navigation rc_bringup; do
+for pkg in rc_bringup rc_interfaces rc_vision rc_navigation rc_mini_v3 turtlebot4_navigation turtlebot4_viz; do
   ros2 pkg prefix "$pkg"
 done
 echo "Environment check only. No motion or sensor commands issued."

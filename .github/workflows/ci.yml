@@ -1,8 +1,8 @@
-name: integration-contract-ci
+name: v3-integration-ci
 on:
   pull_request:
   push:
-    branches: [Mini_Project, Mini_Project_A2, main]
+    branches: [kim_integrated_ws]
 jobs:
   offline-tests:
     runs-on: ubuntu-latest
@@ -11,27 +11,29 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - run: python scripts/check_integrated_baseline.py
       - run: python scripts/check_interfaces.py
       - run: python -m unittest discover -s tests -v
-      - run: python -m compileall -q src
-  ros-contract:
+      - run: |
+          set -e
+          for f in scripts/run_real_scenario.sh scripts/mission.sh; do bash -n "$f"; done
+      - run: python -m compileall -q src scripts tests
+      - run: python -m pip install numpy pytest
+      - run: PYTHONPATH="$PWD/src/rc_mini_v3" python -m pytest src/rc_mini_v3/test -q
+  ros-targetmap:
     runs-on: ubuntu-latest
     container: ros:jazzy-ros-base
     steps:
       - uses: actions/checkout@v4
-      - name: Install ROS build and contract dependencies
+      - name: Build interface package only
         shell: bash
         run: |
           set -e
           apt-get update
-          apt-get install -y python3-colcon-common-extensions ros-jazzy-nav2-msgs ros-jazzy-tf2-ros
-      - name: Build five core packages
-        shell: bash
-        run: |
-          set -e
+          apt-get install -y python3-colcon-common-extensions
           source /opt/ros/jazzy/setup.bash
-          colcon build --packages-up-to rc_control rc_vision rc_navigation rc_bringup
-      - name: Isolated ROS contract smoke
+          colcon build --base-paths src/rc_interfaces --packages-select rc_interfaces
+      - name: Isolated TargetMap transport
         shell: bash
         env:
           ROS_AUTOMATIC_DISCOVERY_RANGE: LOCALHOST
