@@ -24,11 +24,17 @@ def make_cloud_xyz32(stamp, frame_id, points):
     msg.point_step = 12
     msg.row_step = 12 * len(points)
     msg.is_dense = True
+    # little-endian float32 × 3 = 12 bytes/point. Nav2가 해석하는 기존 wire layout 유지.
     msg.data = b"".join(struct.pack("<3f", x, y, z) for x, y, z in points)
     return msg
 
 
 class DummyCostmapNode(Node):
+    """웹캠의 더미 좌표를 Nav2 장애물 레이어 입력으로 변환한다."""
+
+    # 8방향 단위원: 각 타이머/더미마다 삼각함수를 재평가할 필요가 없다.
+    RING_DIRECTIONS = tuple((math.cos(k * math.pi / 4.0), math.sin(k * math.pi / 4.0))
+                            for k in range(8))
     def __init__(self):
         super().__init__("dummy_costmap")
         self.dummy_topic = self.declare_parameter("dummy_topic", "/rc_vision/dummy_point").value
@@ -71,12 +77,12 @@ class DummyCostmapNode(Node):
         if not self.obstacles:
             return
         pts = []
+        # 만료되지 않은 더미마다 중심점 + 반경 위 8점을 기존 순서대로 생성한다.
         for x, y, _ in self.obstacles:
             pts.append((x, y, self.height_m))
-            for k in range(8):
-                ang = k * math.pi / 4.0
-                pts.append((x + self.radius_m * math.cos(ang),
-                            y + self.radius_m * math.sin(ang),
+            for c, s in self.RING_DIRECTIONS:
+                pts.append((x + self.radius_m * c,
+                            y + self.radius_m * s,
                             self.height_m))
         self.pub.publish(make_cloud_xyz32(self.get_clock().now().to_msg(), self.map_frame, pts))
 

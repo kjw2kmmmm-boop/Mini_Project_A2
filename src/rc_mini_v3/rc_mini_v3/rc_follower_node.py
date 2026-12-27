@@ -44,7 +44,7 @@ from turtlebot4_navigation.turtlebot4_navigator import TurtleBot4Directions, Tur
 from ultralytics import YOLO
 
 from rc_mini_v3.helpers import (approach_pose, approach_step, best_box, box_depth_m, goal_changed,
-                                pixel_to_camera, search_spin_rad, search_step)
+                                depth_to_metres, pixel_to_camera, search_spin_rad, search_step)
 
 from rc_mini_v3.auto_readiness import AutoReadiness, fresh, stamp_sec
 from rc_mini_v3.first_approach import WebcamApproach
@@ -199,6 +199,7 @@ class RcFollower(Node):
         return self.get_clock().now().nanoseconds / 1e9
 
     # ---------- 구독 콜백 ----------
+    # 출발 허가 래치: stop 문자열은 래치 해제이며 물리 비상정지 명령이 아니다.
     def on_start_event(self, msg):
         """웹캠 ROI 진입 출발 이벤트 (/rc_event/started, std_msgs/String)."""
         value = msg.data.strip().lower()
@@ -211,6 +212,7 @@ class RcFollower(Node):
         else:
             self.get_logger().info(f'웹캠 이벤트 수신 ({self.start_event_topic}: "{msg.data}")')
 
+    # 외부 웹캠 PC의 좌표를 그대로 map 기준으로 수신한다. 별도 로컬 캘리브레이션 없음.
     def on_target(self, msg):
         """Team PointStamped: only finite map points; real modes require fresh source stamp."""
         self.webcam_live = False
@@ -244,6 +246,7 @@ class RcFollower(Node):
         self.dummies = [(x, y, t) for x, y, t in self.dummies if now_sec - t <= self.dummy_ttl_sec]
         return [(x, y) for x, y, _ in self.dummies]
 
+    # CameraInfo.K는 3×3 내부 파라미터 행렬. 실제 모드에서는 유한한 양의 초점거리 필요.
     def on_info(self, msg):
         if self.k is None:
             self.get_logger().info(f'OAK-D 내부값 받음 ({msg.width}x{msg.height})')
@@ -254,6 +257,8 @@ class RcFollower(Node):
             if not np.all(np.isfinite(self.k)) or self.k[0, 0] <= 0 or self.k[1, 1] <= 0:
                 self.k = None
 
+    # 로봇의 DepthAI 드라이버가 발행한 RGB와 Depth의 원본 시각을
+    # 검사하고, 복호화 및 거리 변환을 통과한 쌍만 추론 루프에 넘긴다.
     def on_rgbd(self, rgb_msg, depth_msg):
         if self.strict_real:
             rgb_stamp, depth_stamp = stamp_sec(rgb_msg.header.stamp), stamp_sec(depth_msg.header.stamp)
@@ -269,9 +274,9 @@ class RcFollower(Node):
             if self.strict_real:
                 self.diag_pair = (rgb_stamp, depth_stamp, time.monotonic(), "RGB decode failed")
             return
-        depth = self.bridge.imgmsg_to_cv2(depth_msg, desired_encoding='passthrough').astype(np.float32)
-        if depth_msg.encoding == '16UC1':  # 실제 로봇은 mm, 시뮬(32FC1)은 이미 m
-            depth /= 1000.0
+        depth = depth_to_metres(
+            self.bridge.imgmsg_to_cv2(depth_msg, desired_encoding='passthrough'),
+            depth_msg.encoding)
         if self.strict_real and not np.any(np.isfinite(depth) & (depth > 0)):
             self.diag_pair = (rgb_stamp, depth_stamp, time.monotonic(), "no positive finite depth")
             return
@@ -283,6 +288,7 @@ class RcFollower(Node):
     # ---------- 전체 순서 ----------
     def run(self):
         """강사 3_1_a 순서: dock 확인 → (출발 신호) → undock → 초기 위치 → Nav2 대기 → 접근."""
+        # 원본 TurtleBot4Navigator API를 사용한다. V3의 이벤트/undock/AMCL 순서를 유지한다.
         nav = self.navigator
         strict = self.launch_managed or getattr(self, 'manual_real', False)
         self.get_logger().info('[1/4] Waiting for fresh RC point + /rc_event/started')
@@ -316,6 +322,7 @@ class RcFollower(Node):
         nav.setInitialPose(expected)
         if strict:
             if self.launch_managed:
+                # launch가 이 정확한 stdout 행을 받으면 지연된 Nav2를 한 번 실행한다.
                 print('ROKEY_V3_NAV2_READY', flush=True)
                 ready = lambda: self.auto.ready(expected)
             else:
@@ -361,6 +368,7 @@ class RcFollower(Node):
         if self.frame is None or self.k is None or now_sec - self.frame[3] > self.lost_timeout_sec:
             return
         frame = self.frame
+        # 동일 프레임에서 YOLO/ByteTrack을 반복 실행하지 않는다.
         if frame is self.last_processed_frame:
             return
         self.last_processed_frame = frame
@@ -428,7 +436,7 @@ class RcFollower(Node):
         return None if pose is None else pose[:2]
 
     def approach(self, now_sec):
-        """RC카 앞 목표를 보내거나 갱신하고, 가까우면 멈춘다."""
+        """센서 우선순위, 거리 히스테리시스, 경로 승인 후 Nav2 목표를 갱신한다."""
         if self.align_busy and self.navigator.isTaskComplete():
             self.align_busy = False
             self.align_done_sec = now_sec
@@ -625,6 +633,7 @@ class RcFollower(Node):
             self.get_logger().warn('한 바퀴 돌아도 못 찾아 멈춥니다. 웹캠에서 RC카 위치를 기다립니다',
                                    throttle_duration_sec=10.0)
 
+    # 속도를 직접 publish하지 않고 Navigator의 작업 취소 경로를 사용한다.
     def cancel_goal(self, reason):
         """진행 중인 Nav2 목표가 있으면 취소한다 (로봇 정지)."""
         self.get_logger().warn(reason)

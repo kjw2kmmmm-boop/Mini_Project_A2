@@ -24,6 +24,18 @@ def best_box(result, class_name, conf_min):
     return best
 
 
+def depth_to_metres(image, encoding):
+    """기존 V3 RGB-D 콜백의 거리 단위 변환을 독립 계산 함수로 분리한다.
+
+    16UC1은 mm, 32FC1은 이미 m. 원본 CvBridge 배열은 건드리지 않고 float32로 변환한다.
+    기존 콜백의 인코딩별 처리(다른 인코딩 포함)를 그대로 유지한다.
+    """
+    depth = image.astype(np.float32)
+    if encoding == '16UC1':
+        depth /= 1000.0
+    return depth
+
+
 def box_depth_m(depth_m, box, roi_fraction, min_m, max_m, min_count=20, min_ratio=0.3):
     """박스 가운데 roi_fraction 크기 영역의 depth(m) 중앙값. 유효한 값이 min_count 개나 min_ratio 비율에 못 미치면 None.
 
@@ -41,11 +53,14 @@ def box_depth_m(depth_m, box, roi_fraction, min_m, max_m, min_count=20, min_rati
     # [12-24 수정] 유효 픽셀 기준을 5개 → 20개 이상이면서 영역의 30 % 이상으로 올렸다.
     # 이유: RC카가 멀면 맞는 거리값은 max_m 을 넘어 버려지고, 잘못된 짧은 값 몇 개만 남아 거리로 쓰일 수 있다.
     # 20개, 30 % 는 팀 거리 시험 코드(OAKD_ROS_Depth_Test 의 sample_box)와 같은 값이다.
-    return float(np.median(valid)) if valid.size >= max(min_count, min_ratio * roi.size) else None
+    # Boolean indexing은 독립 배열을 생성한다. 중앙값 정렬에 이 배열을 재사용해
+    # NumPy의 추가 복사를 줄여도 원본 depth 영상과 다음 프레임은 변하지 않는다.
+    return float(np.median(valid, overwrite_input=True)) if valid.size >= max(min_count, min_ratio * roi.size) else None
 
 
 def pixel_to_camera(u, v, z, k):
     """픽셀 (u, v) 와 거리 z(m) → 카메라 광학 좌표 (X, Y, Z) m. k 는 3x3 내부값 (강사 3_3 코드와 같은 식)."""
+    # pinhole 역투영: 광학 좌표계의 z는 카메라 전방 거리(m).
     fx, fy, cx, cy = k[0][0], k[1][1], k[0][2], k[1][2]
     return (u - cx) * z / fx, (v - cy) * z / fy, z
 
