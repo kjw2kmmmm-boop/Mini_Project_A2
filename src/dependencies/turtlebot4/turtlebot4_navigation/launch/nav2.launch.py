@@ -34,6 +34,9 @@ ARGUMENTS = [
     DeclareLaunchArgument('use_sim_time', default_value='false',
                           choices=['true', 'false'],
                           description='Use sim time'),
+    DeclareLaunchArgument('autostart', default_value='true',
+                          choices=['true', 'false'],
+                          description='Automatically start Nav2 lifecycle nodes'),
     DeclareLaunchArgument('params_file',
                           default_value=PathJoinSubstitution([
                               get_package_share_directory('turtlebot4_navigation'),
@@ -69,6 +72,7 @@ def launch_setup(context, *args, **kwargs):
             PythonLaunchDescriptionSource(launch_nav2),
             launch_arguments=[
                   ('use_sim_time', use_sim_time),
+                  ('autostart', LaunchConfiguration('autostart')),
                   ('params_file', nav2_params.perform(context)),
                   ('use_composition', 'False'),
                   ('namespace', namespace_str)

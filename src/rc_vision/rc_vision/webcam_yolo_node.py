@@ -21,6 +21,7 @@ from ultralytics import YOLO
 from ament_index_python.packages import get_package_share_directory
 from rc_interfaces.msg import TargetMap
 from rc_vision.coordinate_transform import pixel_to_map
+from rc_vision.team_detection import ranked_indices, claim_kind
 from rc_vision.webcam_map_contract import (
     MAP_FRAME, calibration_approved, classify, inside_polygon, populate_target_map,
     quadrilateral, read_calibration, resolve_package_path, save_calibration,
@@ -258,7 +259,8 @@ class WebcamYoloNode(Node):
                 confs = boxes.conf.cpu().numpy()
                 xyxys = boxes.xyxy.cpu().numpy()
                 classes = boxes.cls.cpu().numpy()
-                for idx in np.argsort(-confs):
+                picked = set()
+                for idx in ranked_indices(confs):
                     conf = float(confs[idx])
                     if not isfinite(conf) or not self.conf_threshold <= conf <= 1:
                         continue
@@ -286,7 +288,7 @@ class WebcamYoloNode(Node):
                             pass
                     if position is not None and kind == "rc":
                         rc_positions.append(position)
-                    if position is not None and self._approved():
+                    if position is not None and self._approved() and claim_kind(kind, picked):
                         msg = self.make_point_msg(stamp, *position)
                         self.all_pub.publish(msg)
                         if kind == "rc":

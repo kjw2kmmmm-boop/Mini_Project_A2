@@ -23,14 +23,14 @@
 | model_weights / device / conf_threshold / imgsz | 기존 웹캠 모델/연산 장치/검출 설정 |
 | target_class_names / dummy_class_names | 실제 모델의 클래스 이름을 실행 로그와 비교 |
 
-팀원 제출 RViz Publish Point 측정값(검증 대기):
+최신 sohojin ZIP 기준점(현장 지도 일치 여부 검증 대기):
 
 | 기준점 | map x(m) | map y(m) |
 |---|---:|---:|
-| P1 | 4.214556 | -1.497771 |
-| P2 | 4.219813 | -2.549225 |
-| P3 | 5.124693 | -2.588513 |
-| P4 | 5.148838 | -1.580723 |
+| P1 | 2.560977 | -1.453140 |
+| P2 | 2.518461 | -2.415487 |
+| P3 | 3.480244 | -2.469271 |
+| P4 | 3.522760 | -1.506924 |
 
 이 값은 기본 지도 [robot2_map_v2](../src/rc_navigation/maps/README.md)용이다. 실물 환경 프로필 MAP_PATH가 동일 원본 YAML/PGM을 선택한다. 새 회전/정렬 지도(robot2_map_v2_aligned 등) 또는 원점 변경 시 기존 값/교정을 재사용하지 않는다. 지도 버전, YAML origin/resolution, PGM checksum, 실제 기준점 사진/위치 및 카메라 고정 상태를 팀에서 대조한 후 수정한다. map_id는 현장 설정 식별자이며 실행 중 Map Server의 파일을 자동 검증하는 기능은 아니다.
 
@@ -38,7 +38,7 @@
 
 1. RViz의 실제 SLAM 지도 좌표에서 P1~P4를 확인하고 YAML에 동일 순서로 입력한다.
 2. 웹캠 장치 ID와 실제 해상도를 명시하고 실행한다. 화면에서 동일한 실제 바닥 기준점 4개를 순서대로 클릭한다. `r`은 현재 교정 초기화, `l`은 저장된 교정 재로드, `q`는 종료다.
-3. OpenCV findHomography로 직접 pixel-to-map 행렬을 계산한다. JSON에는 map_id, frame_id, camera_id, image_size, pixel_points, map_points, homography를 기록한다. 무효/비볼록/특이 행렬 및 보정 영역 밖 투영은 거부한다. 교정된 사각형을 저장/로드하여 재실행 후에도 동일 영역을 제한한다. 기존 Local NPY나 메타데이터 없는 NPY는 자동 로드하지 않는다. ZIP에는 새 지도 교정 행렬이 없으므로 현장에서 새로 교정한다.
+3. OpenCV findHomography로 직접 pixel-to-map 행렬을 계산한다. JSON에는 map_id, frame_id, camera_id, image_size, pixel_points, map_points, homography를 기록한다. 무효/비볼록/특이 행렬 및 보정 영역 밖 투영은 거부한다. 교정된 사각형을 저장/로드하여 재실행 후에도 동일 영역을 제한한다. 메타데이터 없는 NPY는 자동 로드하지 않는다. 최신 팀 NPY는 [분산 실행 가이드](DISTRIBUTED_WEBCAM.md)의 가져오기 도구로 후보 JSON으로 변환할 수 있다. 현장 검증 후 승인한다.
 4. 화면의 MAP CANDIDATE 좌표를 독립 실측점에서 비교한다. 4개 적합점의 오차는 별도 검증점 정확도를 보장하지 않는다. 팀원의 bbox 중심점 대표점은 유지했으므로 물체 높이/렌즈 왜곡에 따른 오차 및 바닥 대표점 적합성을 확인한다. 허용 오차는 팀 승인값으로 기록한다.
 5. 실제 지도·카메라·해상도·검증 영역·오차를 승인한 뒤 JSON의 SHA256을 YAML의 approved_calibration_sha256에 설정하고 노드를 재시작한다. 값은 특정 교정 파일과 결부된다. 파일/기준점/카메라/해상도가 바뀌면 새 검증 후 승인한다. 카메라 실제 위치/지도 변경은 자동 감지하지 못하므로 운용자가 확인한다.
 

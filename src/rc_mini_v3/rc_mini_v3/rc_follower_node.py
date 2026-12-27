@@ -80,6 +80,11 @@ class RcFollower(Node):
         self.following = False
         self.webcam_live = False
         self.camera_info_stamp = None
+        # Header/scalar snapshots only; diagnostics never authorize motion.
+        self.diag_target = None
+        self.diag_rgb = None
+        self.diag_depth = None
+        self.diag_pair = None
         self.stop_distance_m = param('stop_distance_m', 0.7)
         self.resume_margin_m = param('resume_margin_m', 0.3)
         self.goal_update_min_m = param('goal_update_min_m', 0.3)
@@ -122,6 +127,9 @@ class RcFollower(Node):
                              qos_profile=qos_profile_sensor_data)
         depth_sub = Subscriber(self, Image, param('depth_topic', 'oakd/stereo/image_raw'),
                                qos_profile=qos_profile_sensor_data)
+        if self.launch_managed:
+            rgb_sub.registerCallback(lambda msg: self.record_image_header("rgb", msg))
+            depth_sub.registerCallback(lambda msg: self.record_image_header("depth", msg))
         self.sync = ApproximateTimeSynchronizer([rgb_sub, depth_sub], queue_size=10, slop=0.1)
         self.sync.registerCallback(self.on_rgbd)
         if self.launch_managed:
@@ -136,15 +144,28 @@ class RcFollower(Node):
             self.finish_requested.set()
         return response
 
-    def wait_ready(self, predicate, stage, timeout=120.0):
+    def wait_ready(self, predicate, stage, timeout=120.0, diagnose=None):
         deadline = time.monotonic() + timeout
+        next_report = -math.inf
         while rclpy.ok() and time.monotonic() < deadline:
             if predicate():
+                self.get_logger().info('AUTO PASS: ' + stage)
                 return True
-            self.get_logger().info('AUTO waiting: ' + stage, throttle_duration_sec=5.0)
+            now = time.monotonic()
+            if now >= next_report:
+                self.get_logger().info(f'AUTO waiting: {stage}; {max(0., deadline-now):.0f}s remaining')
+                if diagnose is not None:
+                    diagnose()
+                next_report = now + 5.0
             time.sleep(0.1)
         self.get_logger().error('AUTO timeout: ' + stage + '; no next stage')
+        if diagnose is not None:
+            diagnose()
         return False
+
+    def record_image_header(self, kind, msg):
+        # Use the existing message_filters subscriptions, not additional DDS readers.
+        setattr(self, 'diag_' + kind, (stamp_sec(msg.header.stamp), time.monotonic()))
 
     def _param(self, name, default):
         """파라미터를 선언하고 값을 돌려준다."""
@@ -163,6 +184,7 @@ class RcFollower(Node):
         if self.launch_managed:
             self.webcam_live = False
             stamp = stamp_sec(msg.header.stamp)
+            self.diag_target = (msg, time.monotonic())
             if not (fresh(self.now_sec(), stamp, self.lost_timeout_sec)
                     and math.isfinite(msg.position.x) and math.isfinite(msg.position.y)):
                 return
@@ -188,28 +210,36 @@ class RcFollower(Node):
     def on_rgbd(self, rgb_msg, depth_msg):
         if self.launch_managed:
             rgb_stamp, depth_stamp = stamp_sec(rgb_msg.header.stamp), stamp_sec(depth_msg.header.stamp)
+            self.diag_pair = (rgb_stamp, depth_stamp, time.monotonic(), "received")
             if not (fresh(self.now_sec(), rgb_stamp, 2.0) and fresh(self.now_sec(), depth_stamp, 2.0)):
+                self.diag_pair = (rgb_stamp, depth_stamp, time.monotonic(), "stale/future stamp")
                 return
         if self.rgb_compressed:
             rgb = cv2.imdecode(np.frombuffer(rgb_msg.data, np.uint8), cv2.IMREAD_COLOR)
         else:
             rgb = self.bridge.imgmsg_to_cv2(rgb_msg, desired_encoding='bgr8')
         if rgb is None:
+            if self.launch_managed:
+                self.diag_pair = (rgb_stamp, depth_stamp, time.monotonic(), "RGB decode failed")
             return
         depth = self.bridge.imgmsg_to_cv2(depth_msg, desired_encoding='passthrough').astype(np.float32)
         if depth_msg.encoding == '16UC1':  # 실제 로봇은 mm, 시뮬(32FC1)은 이미 m
             depth /= 1000.0
         if self.launch_managed and not np.any(np.isfinite(depth) & (depth > 0)):
+            self.diag_pair = (rgb_stamp, depth_stamp, time.monotonic(), "no positive finite depth")
             return
         self.frame = (rgb, depth, depth_msg.header.frame_id,
                       min(rgb_stamp, depth_stamp) if self.launch_managed else self.now_sec())
+        if self.launch_managed:
+            self.diag_pair = (rgb_stamp, depth_stamp, time.monotonic(), "accepted")
 
     # ---------- 전체 순서 ----------
     def run(self):
         """강사 3_1_a 순서: dock 확인 → (출발 신호) → undock → 초기 위치 → Nav2 대기 → 접근."""
         nav = self.navigator
         if self.launch_managed:
-            if not self.wait_ready(self.auto.pre_undock, 'dock + map/AMCL + fresh target + undock server'):
+            if not self.wait_ready(self.auto.pre_undock, 'dock + map/AMCL + fresh target + undock server',
+                                   120.0, lambda: self.auto.log_diagnostics('pre_undock')):
                 return
         else:
             if not nav.getDockedStatus():
@@ -225,7 +255,8 @@ class RcFollower(Node):
         nav.undock()
         if self.launch_managed:
             if (getattr(nav, 'undock_status', None) != GoalStatus.STATUS_SUCCEEDED
-                    or not self.wait_ready(lambda: self.auto.docked(False), 'undock result + fresh dock status', 15.0)):
+                    or not self.wait_ready(lambda: self.auto.docked(False), 'undock result + fresh dock status', 15.0,
+                                                lambda: self.auto.log_diagnostics('undock'))):
                 self.get_logger().error('Undock not confirmed; Nav2 not requested')
                 return
         self.get_logger().info(f'[3/4] 초기 위치 {self.initial_xy} {self.initial_direction.name}'
@@ -237,7 +268,8 @@ class RcFollower(Node):
         if self.launch_managed:
             print('ROKEY_V3_NAV2_READY', flush=True)
             if not self.wait_ready(lambda: self.auto.ready(expected),
-                                   'Nav2 lifecycle + AMCL/TF + scan/odom/RGB-D + fresh target + velocity path'):
+                                   'Nav2 lifecycle + AMCL/TF + scan/odom/RGB-D + fresh target + velocity path',
+                                   120.0, lambda: self.auto.log_diagnostics('ready', expected)):
                 return
             self.following = True
         else:

@@ -1,5 +1,5 @@
 # Direct USB + YOLO webcam adapter; original USB adapter (V3).
-# The four points below were supplied by the team for robot2_map_v2, not validated here.
+# Latest team sohojin ZIP reference points; map identity and installation must be verified on site.
 rc_vision_node:
   ros__parameters:
     camera_id: -1  # Auto-probe is diagnostic only; approve an explicit calibrated device.
@@ -7,7 +7,7 @@ rc_vision_node:
     height: 480
     model_weights: "weights/webcam/yolo8n_best.pt"
     map_id: "robot2_map_v2"
-    slam_world_pts: [4.214556, -1.497771, 4.219813, -2.549225, 5.124693, -2.588513, 5.148838, -1.580723]
+    slam_world_pts: [2.560977, -1.453140, 2.518461, -2.415487, 3.480244, -2.469271, 3.522760, -1.506924]
     calibration_file: "~/.ros/rc_vision/webcam_map_calibration.json"
     calibration_output: "~/.ros/rc_vision/webcam_map_calibration.json"
     auto_load_calibration: true

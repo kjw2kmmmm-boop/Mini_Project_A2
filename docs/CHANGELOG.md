@@ -1,3 +1,22 @@
+## 자동 Launch Lifecycle 응답 유실 복구
+
+- 자동 모드의 Nav2 autostart를 지연하고, 서버/manager 조회 응답이 안정적으로 확인된 뒤 공식 STARTUP을 한 번 요청한다.
+- get_state/is_active 조회의 응답 타임아웃 및 재조회, 만료/늦은 응답 폐기, AMCL no-motion 조회 재요청 및 상세 로그 추가.
+- 기존 수동 실행 기본값, IDL, 지도, 모델, 주행 설정, AMCL/센서/속도 경로 gate 유지. 실제 DDS/실기 재시험 필요.
+
+## 자동 Launch 진단 강화 — feat/kim-distributed-webcam
+
+- 기존 출발 조건과 원본 주행 알고리즘을 유지하고 대기 중/타임아웃에 개별 진단 출력 추가.
+- DDS 발견 대기 10초, 외부 publisher 정보 및 시간·좌표·센서·Lifecycle·속도 경로 상세 표시.
+- 팀원 기존 WS의 TargetMap 발행 방식 사용 가능함을 명시. 외부 PC에 새 교정 파일이나 통합 WS 설치를 강제하지 않음.
+- 정적/격리 시험과 실제 주행은 별도 확인.
+
+## 분산 웹캠 실행
+
+- local/external Launch 모드 및 독립 웹캠 Launch 추가.
+- 최신 팀 기준점 및 NPY 가져오기 도구, 종류별 최고 신뢰 진단점 선택을 반영.
+- 기존 TargetMap, 모델, 주행/추종, 지도와 교정 승인 조건 유지. 실기 재검증 필요.
+
 # 통합 계약 변경 이력
 
 ## kim_integrated_ws — 간편 실행 및 미사용 코드 정리

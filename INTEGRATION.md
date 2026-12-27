@@ -47,7 +47,7 @@ bash scripts/mission.sh real check
 
 1. `bash scripts/mission.sh real localization`
 2. `bash scripts/mission.sh real rviz`
-3. 웹캠: 팀원이 승인한 실제 카메라 번호, JSON 절대경로, 승인 SHA256을 환경변수 CAMERA_ID, CALIBRATION_FILE, CALIBRATION_SHA256에 설정한 뒤 `bash scripts/mission.sh real webcam`. 원본 노드의 approved=true 및 position_valid=true 확인. 파일 해시 일치만으로 물리 정확도가 증명되지는 않는다. 승인 파일이 없으면 docs/WEBCAM_MAP.md에 따라 현장 보정/독립 검증 후 승인한다. 원본 설정의 4점 좌표는 변경하지 않는다.
+3. 웹캠: 팀원이 승인한 실제 카메라 번호, JSON 절대경로, 승인 SHA256을 환경변수 CAMERA_ID, CALIBRATION_FILE, CALIBRATION_SHA256에 설정한 뒤 `bash scripts/mission.sh real webcam`. 원본 노드의 approved=true 및 position_valid=true 확인. 파일 해시 일치만으로 물리 정확도가 증명되지는 않는다. 승인 파일이 없으면 docs/WEBCAM_MAP.md에 따라 현장 보정/독립 검증 후 승인한다. 최신 팀 NPY 및 업데이트된 기준점과 교정 승인 절차는 [웹캠 분산 실행](docs/DISTRIBUTED_WEBCAM.md)을 참고한다. 외부 웹캠 사용 시 관제 PC의 3단계는 생략한다.
 4. **Follower 실행 자체가 이동 가능하다(도크 밖에서 시작하면 먼저 dock 요청).** 로봇을 도크에 둔 상태에서 현장 책임자 승인, 주변 안전, 독립 물리 정지 수단, watchdog, 제어권 확인 후 `bash scripts/mission.sh real follower`. YES 확인 후 시작하며 유효한 웹캠 좌표를 받으면 undock한다.
 5. follower 로그 [3/4] 이후 `bash scripts/mission.sh real nav2`. YES 확인. RViz에서 undock 직후 초기 위치와 방향 확인 후 follower 터미널 Enter. 실제 위치가 다르면 원본 YAML의 초기 위치를 현장 검증값으로 조정하고 기록한다.
 6. 종료: follower Ctrl+C는 원본 복귀/도킹 동작을 요청한다(목표 전송 이후에만). Nav2와 localization을 먼저 끄지 않는다. 다시 Ctrl+C는 취소 요청이다. 비상 시 물리 정지 수단 사용. 종료 및 정지 확인 후 다른 터미널 종료.
