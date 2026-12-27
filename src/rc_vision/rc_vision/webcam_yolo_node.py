@@ -225,6 +225,13 @@ class WebcamYoloNode(Node):
         self.map_pub.publish(populate_target_map(
             TargetMap(), stamp, confidence=confidence, position=pos, approved=self._approved()))
 
+    def publish_single_rc(self, stamp, count, positions):
+        """Keep former TargetMap approval/ambiguity gate on the control point."""
+        pos = positions[0] if count == 1 and len(positions) == 1 else None
+        if pos is not None and self._approved():
+            self.rc_pub.publish(self.make_point_msg(stamp, *pos))
+        return pos
+
     def timer_callback(self):
         ret, frame = self.cap.read()
         if not ret or frame is None or frame.size == 0:
@@ -291,9 +298,7 @@ class WebcamYoloNode(Node):
                     if position is not None and self._approved() and claim_kind(kind, picked):
                         msg = self.make_point_msg(stamp, *position)
                         self.all_pub.publish(msg)
-                        if kind == "rc":
-                            self.rc_pub.publish(msg)
-                        elif kind == "dummy":
+                        if kind == "dummy":
                             self.dummy_pub.publish(msg)
 
                     color = {"rc": (0, 255, 0), "dummy": (0, 165, 255)}.get(kind, (125, 125, 125))
@@ -306,7 +311,7 @@ class WebcamYoloNode(Node):
                                 cv2.FONT_HERSHEY_SIMPLEX, .5, color, 2)
             # One RC Car is the project's agreed assumption. Ambiguous RC detections
             # remain detection alerts and must not become actionable goals.
-            pos = rc_positions[0] if rc_count == 1 and len(rc_positions) == 1 else None
+            pos = self.publish_single_rc(stamp, rc_count, rc_positions)
             self.publish_target_map(stamp, best_conf, pos)
         except Exception as exc:
             self.publish_target_map(stamp)

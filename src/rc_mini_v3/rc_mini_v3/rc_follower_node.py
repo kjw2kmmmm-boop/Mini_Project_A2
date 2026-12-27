@@ -1,6 +1,6 @@
 """RC Follower (미니프로젝트 v3): RC카를 찾아가고 따라가는 AMR 노드. 실행 위치: PC (실제 로봇·가상 모두).
 
-1차: 웹캠(김건영님 rc_vision_node)의 /rc_car/global_goal 에 RC카 위치가 오면 undock → Nav2로 RC카 앞까지 간다.
+1차: 웹캠(김건영님 rc_vision_node)의 /rc_vision/rc_car_point 에 RC카 위치가 오면 undock → Nav2로 RC카 앞까지 간다.
 2차: RC카가 웹캠과 OAK-D 모두에서 사라지면, 마지막으로 본 곳 앞까지 간 뒤 제자리에서 한 바퀴 돌며 OAK-D로 찾는다.
      찾으면 따라가고, 다시 놓치면 또 돈다. 한 바퀴 돌아도 못 찾으면 멈춰 웹캠을 기다린다. Ctrl+C 전까지 계속.
 
@@ -16,7 +16,7 @@
 - Ctrl+C 때 Nav2 목표를 취소한다 (로봇 정지)
 
 실행: README.md (실제 로봇은 config/rc_follower.yaml, 가상은 config/rc_follower_sim.yaml)
-구독: webcam_topic (rc_interfaces/TargetMap, map), OAK-D rgb / depth / camera_info (이름공간 기준 상대 이름)
+구독: webcam_topic (geometry_msgs/PointStamped, map), OAK-D rgb / depth / camera_info (이름공간 기준 상대 이름)
 """
 import math
 import os
@@ -40,7 +40,6 @@ from std_msgs.msg import String
 import tf2_geometry_msgs  # noqa: F401  tf_buffer.transform 이 PointStamped 를 다룰 수 있게 등록한다
 from tf2_ros import Buffer, TransformException, TransformListener
 from nav2_simple_commander.robot_navigator import TaskResult
-from rc_interfaces.msg import TargetMap
 from turtlebot4_navigation.turtlebot4_navigator import TurtleBot4Directions, TurtleBot4Navigator
 from ultralytics import YOLO
 
@@ -74,9 +73,11 @@ class RcFollower(Node):
             raise RuntimeError(f'initial_direction "{direction}" 은 없는 이름입니다. '
                                f'가능: {list(TurtleBot4Directions.__members__)}')
         self.initial_direction = TurtleBot4Directions[direction]
-        self.wait_enter_before_go = param('wait_enter_before_go', True)
+        self.wait_enter_before_go = param('wait_enter_before_go', False)
         # Default false: preserve the original manual/sim terminal workflow.
         self.launch_managed = param('launch_managed', False)
+        self.manual_real = param('manual_real', False)
+        self.strict_real = self.launch_managed or self.manual_real
         self.normal_finish_requested = False
         self.finish_requested = threading.Event()
         self.following = False
@@ -104,7 +105,9 @@ class RcFollower(Node):
         self.search_time_sec = param('search_time_sec', 20.0)
         self.dummy_ttl_sec = param('dummy_ttl_sec', 3.0)
         self.dummy_clearance_m = param('dummy_clearance_m', 0.65)
-        self.require_start_event = param('require_start_event', False)
+        self.require_start_event = param('require_start_event', True)
+        if self.strict_real and not self.require_start_event:
+            raise ValueError('Real V3 requires /rc_event/started')
         self.start_event_topic = param('start_event_topic', '/rc_event/started')
         self.started = False
         self.dummies = []
@@ -138,7 +141,7 @@ class RcFollower(Node):
                                    durability=DurabilityPolicy.TRANSIENT_LOCAL)
             self.create_subscription(String, self.start_event_topic, self.on_start_event, event_qos)
         self.create_subscription(PointStamped, param('dummy_topic', '/rc_vision/dummy_point'), self.on_dummy, 20)
-        self.create_subscription(TargetMap, param('webcam_topic', '/rc_car/global_goal'), self.on_target, 10)
+        self.create_subscription(PointStamped, param('webcam_topic', '/rc_vision/rc_car_point'), self.on_target, 10)
         self.create_subscription(CameraInfo, param('camera_info_topic', 'oakd/rgb/camera_info'),
                                  self.on_info, qos_profile_sensor_data)
         # 실제 로봇은 raw 가 Wi-Fi 로 밀려서(12-23) compressed, 가상(Gazebo 다리)은 compressed 가 없어서 raw
@@ -148,12 +151,12 @@ class RcFollower(Node):
                              qos_profile=qos_profile_sensor_data)
         depth_sub = Subscriber(self, Image, param('depth_topic', 'oakd/stereo/image_raw'),
                                qos_profile=qos_profile_sensor_data)
-        if self.launch_managed:
+        if self.strict_real:
             rgb_sub.registerCallback(lambda msg: self.record_image_header("rgb", msg))
             depth_sub.registerCallback(lambda msg: self.record_image_header("depth", msg))
         self.sync = ApproximateTimeSynchronizer([rgb_sub, depth_sub], queue_size=10, slop=0.1)
         self.sync.registerCallback(self.on_rgbd)
-        if self.launch_managed:
+        if self.strict_real:
             self.auto = AutoReadiness(self)
             self.finish_service = self.create_service(Trigger, '~/finish', self.request_finish)
 
@@ -209,30 +212,21 @@ class RcFollower(Node):
             self.get_logger().info(f'웹캠 이벤트 수신 ({self.start_event_topic}: "{msg.data}")')
 
     def on_target(self, msg):
-        """웹캠 관측. detected 이고 position_valid 일 때만 RC카 위치로 쓴다.
-
-        안 보이는 프레임(detected=false)은 저장하지 않는다. 그래서 lost_timeout_sec 동안 위치가 없으면
-        '웹캠에서 사라짐'이 된다. 한두 프레임 놓친 것으로는 탐색을 시작하지 않는다.
-        """
-        if self.launch_managed:
-            self.webcam_live = False
-            stamp = stamp_sec(msg.header.stamp)
-            self.diag_target = (msg, time.monotonic())
-            if not (fresh(self.now_sec(), stamp, self.lost_timeout_sec)
-                    and math.isfinite(msg.position.x) and math.isfinite(msg.position.y)):
-                return
-        if not (msg.detected and msg.position_valid):
+        """Team PointStamped: only finite map points; real modes require fresh source stamp."""
+        self.webcam_live = False
+        self.diag_target = (msg, time.monotonic())
+        stamp = stamp_sec(msg.header.stamp)
+        x, y = float(msg.point.x), float(msg.point.y)
+        if msg.header.frame_id != self.map_frame or not (math.isfinite(x) and math.isfinite(y)):
             return
-        if msg.header.frame_id != self.map_frame:
-            self.get_logger().warn(f'웹캠 좌표 frame "{msg.header.frame_id}" 이 {self.map_frame} 이 아니라 버립니다',
-                                   throttle_duration_sec=5.0)
+        now = self.now_sec()
+        if self.strict_real and not (stamp > 0.0 and fresh(now, stamp, self.lost_timeout_sec)):
             return
-        self.webcam = ((msg.position.x, msg.position.y), stamp if self.launch_managed else self.now_sec())
-        if self.launch_managed:
-            self.webcam_live = True
+        self.webcam = ((x, y), stamp if self.strict_real else now)
+        self.webcam_live = True
 
     def on_dummy(self, msg):
-        if self.launch_managed and not fresh(self.now_sec(), stamp_sec(msg.header.stamp), self.dummy_ttl_sec):
+        if self.strict_real and not fresh(self.now_sec(), stamp_sec(msg.header.stamp), self.dummy_ttl_sec):
             return
         if msg.header.frame_id != self.map_frame:
             return
@@ -255,13 +249,13 @@ class RcFollower(Node):
             self.get_logger().info(f'OAK-D 내부값 받음 ({msg.width}x{msg.height})')
         self.k = np.array(msg.k).reshape(3, 3)
         self.info_w = msg.width
-        if self.launch_managed:
+        if self.strict_real:
             self.camera_info_stamp = stamp_sec(msg.header.stamp)
             if not np.all(np.isfinite(self.k)) or self.k[0, 0] <= 0 or self.k[1, 1] <= 0:
                 self.k = None
 
     def on_rgbd(self, rgb_msg, depth_msg):
-        if self.launch_managed:
+        if self.strict_real:
             rgb_stamp, depth_stamp = stamp_sec(rgb_msg.header.stamp), stamp_sec(depth_msg.header.stamp)
             self.diag_pair = (rgb_stamp, depth_stamp, time.monotonic(), "received")
             if not (fresh(self.now_sec(), rgb_stamp, 2.0) and fresh(self.now_sec(), depth_stamp, 2.0)):
@@ -272,26 +266,28 @@ class RcFollower(Node):
         else:
             rgb = self.bridge.imgmsg_to_cv2(rgb_msg, desired_encoding='bgr8')
         if rgb is None:
-            if self.launch_managed:
+            if self.strict_real:
                 self.diag_pair = (rgb_stamp, depth_stamp, time.monotonic(), "RGB decode failed")
             return
         depth = self.bridge.imgmsg_to_cv2(depth_msg, desired_encoding='passthrough').astype(np.float32)
         if depth_msg.encoding == '16UC1':  # 실제 로봇은 mm, 시뮬(32FC1)은 이미 m
             depth /= 1000.0
-        if self.launch_managed and not np.any(np.isfinite(depth) & (depth > 0)):
+        if self.strict_real and not np.any(np.isfinite(depth) & (depth > 0)):
             self.diag_pair = (rgb_stamp, depth_stamp, time.monotonic(), "no positive finite depth")
             return
         self.frame = (rgb, depth, depth_msg.header.frame_id,
-                      min(rgb_stamp, depth_stamp) if self.launch_managed else self.now_sec())
-        if self.launch_managed:
+                      min(rgb_stamp, depth_stamp) if self.strict_real else self.now_sec())
+        if self.strict_real:
             self.diag_pair = (rgb_stamp, depth_stamp, time.monotonic(), "accepted")
 
     # ---------- 전체 순서 ----------
     def run(self):
         """강사 3_1_a 순서: dock 확인 → (출발 신호) → undock → 초기 위치 → Nav2 대기 → 접근."""
         nav = self.navigator
-        if self.launch_managed:
-            if not self.wait_ready(lambda: self.auto.pre_undock() and (not self.require_start_event or self.started), 'dock + map/AMCL + fresh target + undock server',
+        strict = self.launch_managed or getattr(self, 'manual_real', False)
+        self.get_logger().info('[1/4] Waiting for fresh RC point + /rc_event/started')
+        if strict:
+            if not self.wait_ready(lambda: self.auto.pre_undock() and (not self.require_start_event or self.started), 'dock + map/AMCL + fresh RC point + start event + undock server',
                                    120.0, lambda: self.auto.log_diagnostics('pre_undock')):
                 return
         else:
@@ -299,14 +295,14 @@ class RcFollower(Node):
                 self.get_logger().info('dock 에 있지 않아 먼저 dock 합니다 (강사 3_1_a 와 같음)')
                 nav.dock()
             self.get_logger().info('[1/4] 웹캠에서 RC카 위치를 기다립니다 (dock 중에는 OAK-D·라이다가 꺼져 있음)')
-            while rclpy.ok() and (self.webcam is None or (self.require_start_event and not self.started)):
+            while rclpy.ok() and (self.webcam is None or self.now_sec() - self.webcam[1] > self.lost_timeout_sec or (self.require_start_event and not self.started)):
                 time.sleep(0.1)
             if not rclpy.ok():
                 return
         x, y = self.webcam[0]
         self.get_logger().info(f'[2/4] 웹캠 RC카 위치 ({x:.2f}, {y:.2f}) 받음 → undock')
         nav.undock()
-        if self.launch_managed:
+        if strict:
             if (getattr(nav, 'undock_status', None) != GoalStatus.STATUS_SUCCEEDED
                     or not self.wait_ready(lambda: self.auto.docked(False), 'undock result + fresh dock status', 15.0,
                                                 lambda: self.auto.log_diagnostics('undock'))):
@@ -315,12 +311,18 @@ class RcFollower(Node):
         self.get_logger().info(f'[3/4] 초기 위치 {self.initial_xy} {self.initial_direction.name}'
                                ' (방향은 dock 기준) 설정, Nav2 를 기다립니다')
         expected = nav.getPoseStamped(self.initial_xy, self.initial_direction)
-        if self.launch_managed:
+        if strict:
             self.auto.samples.pop("amcl", None)
         nav.setInitialPose(expected)
-        if self.launch_managed:
-            print('ROKEY_V3_NAV2_READY', flush=True)
-            if not self.wait_ready(lambda: self.auto.ready(expected),
+        if strict:
+            if self.launch_managed:
+                print('ROKEY_V3_NAV2_READY', flush=True)
+                ready = lambda: self.auto.ready(expected)
+            else:
+                # Independent terminal starts vendor Nav2 with autostart=true.
+                # Readiness is checked without issuing a second lifecycle STARTUP.
+                ready = lambda: self.auto.ready(expected, managed_startup=False)
+            if not self.wait_ready(lambda: ready() and (not self.require_start_event or self.started),
                                    'Nav2 lifecycle + AMCL/TF + scan/odom/RGB-D + fresh target + velocity path',
                                    120.0, lambda: self.auto.log_diagnostics('ready', expected)):
                 return
@@ -333,7 +335,7 @@ class RcFollower(Node):
         self.get_logger().info('[4/4] RC카 따라가기 시작 (1차: 웹캠 위치, 2차: 놓치면 회전해서 OAK-D 로 찾기)')
         last_detect_sec = -math.inf
         while rclpy.ok():
-            if self.launch_managed:
+            if strict:
                 if not self.auto.running_ok():
                     self.get_logger().error('AUTO readiness lost; cancelling without docking')
                     self.following = False

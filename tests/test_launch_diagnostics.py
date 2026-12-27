@@ -31,8 +31,7 @@ class DiagnosticsTests(unittest.TestCase):
         nav.spin_client.server_is_ready.return_value = True
         gate.node = NS(now_sec=lambda: 100., navigator=nav, initial_xy=[0., 0.],
                        lost_timeout_sec=2., webcam_live=False, webcam=None,
-                       diag_target=(NS(header=header(96.), detected=True, position_valid=True,
-                                       position=NS(x=.2, y=.2)), 100.),
+                       diag_target=(NS(header=header(96.), point=NS(x=.2, y=.2)), 100.),
                        get_namespace=lambda: '/robot2',
                        get_publishers_info_by_topic=lambda _: [],
                        get_subscriptions_info_by_topic=lambda _: [],
@@ -51,9 +50,9 @@ class DiagnosticsTests(unittest.TestCase):
         self.assertTrue(rows['Dock status'][0])
         self.assertFalse(rows['Lifecycle'][0])
         self.assertIn('amcl=state=2', rows['Lifecycle'][1])
-        self.assertFalse(rows['Webcam TargetMap'][0])
-        self.assertIn('age=+4.000s', rows['Webcam TargetMap'][1])
-        self.assertIn('free_cell=False', rows['Webcam TargetMap'][1])
+        self.assertFalse(rows['Webcam PointStamped'][0])
+        self.assertIn('age=+4.000s', rows['Webcam PointStamped'][1])
+        self.assertIn('free_cell=False', rows['Webcam PointStamped'][1])
         self.assertNotIn('OAK-D RGB header (diagnostic)', rows)
         gate.node.navigator.undock_action_client.send_goal_async.assert_not_called()
 

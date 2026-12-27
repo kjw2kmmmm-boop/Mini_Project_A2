@@ -10,7 +10,7 @@ from unittest.mock import Mock, patch
 from test_launch_scenario import extracted
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "src/rc_vision"), str(ROOT / "scripts")]
-from rc_vision.webcam_graph import validate_publishers, TYPE
+from rc_vision.webcam_graph import validate_publishers, validate_start_publishers, TYPE, START_TYPE
 from rc_vision.team_detection import ranked_indices, claim_kind
 from import_team_calibration import recover_pixels
 from rc_vision.coordinate_transform import pixel_to_map
@@ -34,6 +34,14 @@ class SplitTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 validate_publishers(endpoints, "external")
 
+    def test_event_publisher_qos_and_uniqueness(self):
+        event = endpoint(START_TYPE, "RELIABLE", "TRANSIENT_LOCAL")
+        validate_start_publishers([event])
+        for endpoints in ([], [event,event], [endpoint(START_TYPE)],
+                          [endpoint(START_TYPE,"BEST_EFFORT","TRANSIENT_LOCAL")], [endpoint()]):
+            with self.assertRaises(RuntimeError):
+                validate_start_publishers(endpoints)
+
     def test_team_diagnostics_selection(self):
         self.assertEqual(ranked_indices([.81, float("nan"), .99, .9]), [2, 3, 0])
         picked = set()
@@ -55,7 +63,7 @@ class SplitTests(unittest.TestCase):
         for source in ('local', 'external'):
             def configuration(name):
                 return SimpleNamespace(perform=lambda ctx: {
-                    'authorize_motion': 'true', 'webcam_source': source, 'rviz': 'false', 'require_start_event': 'false'
+                    'authorize_motion': 'true', 'webcam_source': source, 'rviz': 'false', 'require_start_event': 'true'
                 }[name])
             env = {
                 'ROS_DISTRO': 'jazzy', 'ROS_DOMAIN_ID': '2',
@@ -91,6 +99,7 @@ class SplitTests(unittest.TestCase):
         self.assertIn("'real' if local_webcam else 'external'", launch)
         self.assertIn("if local_webcam else None", launch)
         self.assertIn("actions + [follower]", launch)
+        self.assertIn("'require_start_event': True", launch)
         standalone = (ROOT / "src/rc_vision/launch/webcam.launch.py").read_text()
         self.assertIn("executable='webcam_yolo_node'", standalone)
         self.assertNotIn("rc_follower", standalone)

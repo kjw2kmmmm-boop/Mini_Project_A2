@@ -33,19 +33,21 @@ ros2 launch rc_bringup system.launch.py authorize_motion:=true
 ros2 launch rc_bringup system.launch.py authorize_motion:=true rviz:=false
 ```
 
+팀 ROI 발행자를 먼저 실행하고 이전 시험의 latched start를 reset/clear한 뒤 새 ROI 진입으로 start를 발생시킨다. String에는 timestamp가 없어 오래된 latched start 자체의 시각을 검증할 수 없다.
+
 authorize_motion이 없으면 노드 시작 전에 거부한다. 이는 단계 승인 팝업이 아니라 한 번의 명시적 실기 시작 요청이다.
 
 ## 웹캠 실행 위치 선택
 
 기본 local 모드는 기존 명령 그대로다. external 선택 시에는 웹캠이 연결된 팀원 PC의
-기존 WS에서 정상 TargetMap을 발행하거나, 선택적으로 이 통합 WS의 `bash scripts/run_webcam.sh`를 실행한다.
+기존 WS에서 PointStamped와 ROI String 이벤트를 발행한다. 선택적으로 이 통합 WS의 `bash scripts/run_webcam.sh`를 좌표 발행용으로 실행할 수 있으나 별도 팀 ROI 발행자가 필요하다.
 관제 PC에서 다음을 실행한다.
 
 ```bash
 bash scripts/run_real_scenario.sh webcam_source:=external authorize_motion:=true
 ```
 
-관제 PC는 로컬 카메라/교정 변수가 불필요하며 외부 TargetMap 발행자 하나를 확인한다.
+관제 PC는 로컬 카메라/교정 변수가 불필요하며 외부 PointStamped와 ROI String 발행자가 각각 하나인지 확인한다. local 모드에서도 별도 ROI 발행자는 필수다.
 실제 좌표 및 시간 검증과 기존 준비 조건은 유지한다.
 팀원 PC의 최소 빌드 및 최신 교정 가져오기: [분산 실행](DISTRIBUTED_WEBCAM.md).
 
@@ -54,9 +56,9 @@ bash scripts/run_real_scenario.sh webcam_source:=external authorize_motion:=true
 | 단계 | 자동 조건 |
 |---|---|
 | preflight | 모델·설치 코드·지도·교정 해시, Discovery, 중복 graph 조회 |
-| undock | 신선한 도크 상태, map/AMCL active, 유효한 최신 웹캠 map 좌표 및 예상 초기 위치가 free cell, undock 서버, 알려진 속도 발행자 검사 |
+| undock | 신선한 도크 상태, map/AMCL active, 유효한 최신 웹캠 map 좌표, ROI start 이벤트, RC 좌표 및 예상 초기 위치가 free cell, undock 서버, 알려진 속도 발행자 검사 |
 | Nav2 시작 | 원본 undock 액션 성공과 신선한 비도킹 상태, 초기 자세 전송 후 전용 stdout 이벤트 → Nav2 autostart=false → 모든 서버 상태 조회 응답 및 manager 응답 안정 확인 후 공식 STARTUP 1회 |
-| 추종 시작 | 원본 Nav2 lifecycle 전부 active 및 manager is_active 응답, NavigateToPose/Spin 서버, 신선한 scan/odom/RGB-D/CameraInfo, AMCL/TF, 유효 웹캠 목표, collision_monitor 속도 경로 |
+| 추종 시작 | 원본 Nav2 lifecycle 전부 active 및 manager is_active 응답, NavigateToPose/Spin 서버, 신선한 scan/odom/RGB-D/CameraInfo, AMCL/TF, 유효 웹캠 목표 및 ROI start 이벤트, collision_monitor 속도 경로 |
 | 추종 중 | lifecycle/센서/TF/속도 경로 확인 실패 시 추종 루프 중단 및 기존 Nav2 취소 요청; 대상 상실은 기존 재탐색 로직 |
 
 자동 대기 기본 120초, undock 후 상태 확인 15초. 웹캠은 기존 lost_timeout_sec 이내, 센서/TF 2초 이내(AMCL/CameraInfo 5초), 미래 stamp 허용 0.2초(TF 1.2초, AMCL transform_tolerance 반영).
@@ -79,7 +81,7 @@ graph 확인은 알려진 발행자를 확인하는 순간 스냅샷이다. tele
 | PREFLIGHT | DDS graph 10초 발견, 로봇 bridge, 외부 publisher 수/노드/타입/QoS |
 | Dock status / Lifecycle / Action | 도킹 상태, 각 서버 상태 ID, 응답 대기 시간, 읽기 재시도 횟수 |
 | Nav2 managed startup | STARTUP 미전송/전송 경과 시간/응답/manager 활성 확인 |
-| Webcam TargetMap / Map | detected, position_valid, frame, xy, stamp/수신 나이, 지도 free cell 여부 |
+| Webcam PointStamped / Map, ROI start event | frame, xy, stamp/수신 나이, 지도 free cell 및 start 수신 여부 |
 | SCAN / ODOM | 수신 시간, 메시지 stamp, 유효 거리/좌표 여부 |
 | OAK-D RGB, DEPTH header | 개별 헤더 수신 및 stamp 나이 (참고 진단) |
 | OAK-D RGB-D accepted frame | 마지막 동기화 콜백의 시간차/결과, 유효 RGB-D 프레임 |
@@ -99,7 +101,7 @@ RGB와 depth는 수신되는데 동기화 콜백이 없다면 원본 slop(0.1s) 
 - get_state 및 manager is_active 조회는 1초 응답 제한, 최소 0.5초 요청 간격, 서버별 동시에 최대 한 요청을 유지한다. 늦은 응답은 버리고 재조회한다. 상태의 기존 2초 유효 시간은 연장하지 않는다.
 - STARTUP 응답 유실 시 중복 전환 요청을 하지 않는다. 모든 서버 active(3)와 STARTUP 이후 manager is_active=true로 확인한다. 명시적인 실패 응답은 차단한다.
 - 초기화 중 manager 자체의 change_state 응답 유실이 지속되면 자동 대기 120초 내 출발하지 않는다. 현장 정지 확인 후 전체 Launch를 종료하고 DDS/중복 노드/서버 로그를 진단한다. 강제 lifecycle set 또는 collision_monitor 우회는 하지 않는다.
-- 수동 터미널별 nav2.launch.py는 autostart=true 기본값 그대로다. DDS 자체 결함 해결이나 실물 재시험 성공을 의미하지 않는다.
+- 수동 터미널별 nav2.launch.py는 autostart=true 기본값 그대로이며 별도 STARTUP 요청 없이 동일한 준비 상태를 확인한다. Enter 없이 출발한다. DDS 자체 결함 해결이나 실물 재시험 성공을 의미하지 않는다.
 
 로그 저장 예 (기존 ROS 환경 설정 후, 현장 책임자 승인 및 안전 확인 후 실행):
 

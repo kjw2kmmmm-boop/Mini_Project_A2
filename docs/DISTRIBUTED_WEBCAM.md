@@ -1,7 +1,7 @@
 # 웹캠 분산 실행 — local / external
 
 같은 `kim_integrated_ws`에서 동일한 `rc_vision_node`가 USB 영상, YOLO, bbox 중심점,
-4점 Homography, `/rc_car/global_goal` (TargetMap)을 담당한다. 팀 sohojin 최신 ZIP의
+4점 Homography, `/rc_vision/rc_car_point` (PointStamped)을 담당한다. 기존 TargetMap은 진단용으로만 유지한다. 팀 sohojin 최신 ZIP의
 RC/Dummy 신뢰도 내림차순 및 종류별 최고 유효 진단점 선택을 적용했다.
 기존 관제용 좌표의 승인, 단일 RC 대상 요구 및 교정 영역 제한은 유지한다.
 원본 팀 코드의 교정 사각형 밖 무제한 투영이나 승인 없는 좌표 발행은 사용하지 않는다.
@@ -44,14 +44,14 @@ export CALIBRATION_FILE="$HOME/.config/rokey/team_webcam_calibration.json"
 ```bash
 bash scripts/run_real_scenario.sh webcam_source:=local authorize_motion:=true
 ```
-기본값 local이므로 기존 실행 명령도 동일하다. 다른 웹캠 발행자가 있으면 시작을 거부한다.
+기본값 local이지만 별도의 팀 ROI 이벤트 발행 노드가 필요하다. 통합 USB 어댑터는 ROI start를 자체 생성하지 않는다. 다른 웹캠 발행자가 있으면 시작을 거부한다.
 
 ## B. 외부 웹캠 — 두 PC
 
 **기존 팀원 WS 사용 가능:** 이미 팀원 노트북의 기존 ROS 워크스페이스에서
-`/rc_car/global_goal`을 올바르게 발행하고 있다면 이 브랜치를 내려받거나
+`/rc_vision/rc_car_point`와 `/rc_event/started`를 올바르게 발행하고 있다면 이 브랜치를 내려받거나
 `run_webcam.sh`로 바꿀 필요가 없다. 기존 카메라/YOLO/교정/실행 명령을 그대로 유지한다.
-같은 SLAM 지도 좌표계 및 동기화된 시스템 시간, 동일 DDS 환경과 동일 TargetMap IDL이 필요하다.
+같은 SLAM 지도 좌표계 및 동기화된 시스템 시간, 동일 DDS 환경과 표준 PointStamped/String 타입이 필요하다.
 발행 노드의 이름은 제한하지 않는다. 중복 발행은 금지한다.
 아래 통합 WS 실행은 웹캠 쪽에도 통합 소스를 사용하고 싶을 때의 선택 사항이다.
 
@@ -67,25 +67,27 @@ colcon build --packages-up-to rc_vision rc_navigation
 ```bash
 bash scripts/run_webcam.sh
 ```
-이 명령은 USB 카메라와 비전 노드만 실행한다. 로봇 제어, AMCL, Nav2, Follower는 시작하지 않는다.
+이 명령은 USB 카메라와 비전 노드만 실행한다. 로봇 제어, AMCL, Nav2, Follower 또는 ROI 이벤트 발행자는 시작하지 않는다. 별도 팀 ROI 노드는 반드시 실행한다.
 직접 launch는 `ros2 launch rc_vision webcam.launch.py`이며, 기본은 미승인 진단 모드이다.
 실기 전용 wrapper는 설치 코드, 지도, 교정 해시와 중복 발행자를 검사한다.
 
 관제 PC는 전체 rc_bringup 빌드 및 공식 실기 설정을 유지한다.
 동일한 실기 환경 셸에서 먼저 아래를 확인한다. 다른 제어 노드는 시작하지 않는다.
 ```bash
-ros2 topic info /rc_car/global_goal -v
-ros2 topic echo /rc_car/global_goal
+ros2 topic info /rc_vision/rc_car_point -v
+ros2 topic info /rc_event/started -v
+ros2 topic echo /rc_vision/rc_car_point
+# 별도 셸에서 이벤트 관측 (발행하지 않음)
+ros2 topic echo /rc_event/started --qos-durability transient_local --qos-reliability reliable
 ```
-발행자 정확히 1개, TargetMap, RELIABLE/VOLATILE, map, 신선한 stamp,
-검출/위치 유효 여부 및 실제 RC Car 위치를 확인한다. 두 PC 시간 동기화 필수.
+각각 발행자 정확히 1개, PointStamped RELIABLE/VOLATILE, String RELIABLE/TRANSIENT_LOCAL, map, 양수이며 신선한 stamp, 실제 RC Car 위치를 확인한다. PointStamped에는 detected/position_valid가 없으므로 외부 팀 노드가 승인된 단일 RC 좌표만 발행해야 한다. 두 PC 시간 동기화 필수.
 
 새 ROS 미설정 터미널에서 venv를 활성화한 뒤 현장 안전 확인 및 팀 승인 후:
 ```bash
 bash scripts/run_real_scenario.sh webcam_source:=external authorize_motion:=true
 ```
 관제 PC는 카메라 ID/JSON/승인 SHA256 변수를 요구하지 않으며 USB 노드를 켜지 않는다.
-실기 launch는 외부 발행자 정확히 한 개 및 타입/QoS를 읽기 전용 검사하고,
+실기 launch는 두 외부 토픽 각각 발행자 정확히 한 개 및 타입/QoS를 읽기 전용 검사하고,
 기존 follower 준비/시간/목표 검증과 undock → Nav2 순서를 그대로 사용한다.
 외부 메시지 자체에 교정 ID/승인 해시가 없으므로 원격 교정의 물리 정확성은 검증할 수 없다.
 원격 발행 중단은 원본 follower의 관측 상실/재탐색 정책을 따른다(즉시 비상정지와 동일하지 않음).
@@ -97,4 +99,4 @@ bash scripts/run_real_scenario.sh webcam_source:=external authorize_motion:=true
 팀원 PC에서 기존 WS의 웹캠 명령 또는 `run_webcam.sh` 중 하나만 실행하고 관제 PC에서는 기존 3단계 웹캠 실행을 생략한다.
 나머지 단계는 [기존 통합 실행](../INTEGRATION.md)과 동일하다.
 동일 토픽에 다른 웹캠/테스트 publisher를 동시에 실행하지 않는다.
-이벤트 노드 `/rc_event/started`는 현 V3의 소비 인터페이스가 아니므로 이번 통합에 추가하지 않는다.
+이벤트 노드 `/rc_event/started`는 필수 소비 인터페이스다. 새 시험 전에 팀원 ROI 노드에서 이전 start 상태를 초기화하고 새 이벤트를 발생시킨다. String 메시지는 출발 허용 용도이며 비상정지 명령이 아니다.

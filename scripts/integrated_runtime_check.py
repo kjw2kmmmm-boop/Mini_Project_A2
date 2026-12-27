@@ -54,7 +54,9 @@ def check(mode="local"):
     import ultralytics
     import rclpy  # noqa: F401
     from cv_bridge import CvBridge
-    from rc_interfaces.msg import TargetMap  # noqa: F401
+    from rc_interfaces.msg import TargetMap  # noqa: F401 (legacy diagnostic publisher)
+    from geometry_msgs.msg import PointStamped  # noqa: F401
+    from std_msgs.msg import String  # noqa: F401
     if mode != "webcam":
         from turtlebot4_navigation.turtlebot4_navigator import TurtleBot4Navigator  # noqa: F401
     CvBridge().cv2_to_imgmsg(numpy.zeros((2, 2, 3), dtype=numpy.uint8), encoding="bgr8")
@@ -88,13 +90,14 @@ def check(mode="local"):
             raise ValueError(f"Installed {module} differs from source; rebuild before running.")
         print(f"PASS: installed {module} matches source")
     if mode != "webcam":
-        helper = importlib.util.find_spec('rc_mini_v3.auto_readiness')
-        if not helper or not helper.origin:
-            raise ValueError('Missing installed auto_readiness; rebuild rc_mini_v3')
-        installed = Path(helper.origin)
-        inside(installed, ROOT / 'install')
-        if digest(installed) != digest(ROOT / 'src/rc_mini_v3/rc_mini_v3/auto_readiness.py'):
-            raise ValueError('Installed auto_readiness differs from source')
+        for module in ('auto_readiness', 'first_approach'):
+            helper = importlib.util.find_spec(f'rc_mini_v3.{module}')
+            if not helper or not helper.origin:
+                raise ValueError(f'Missing installed {module}; rebuild rc_mini_v3')
+            installed = Path(helper.origin)
+            inside(installed, ROOT / 'install')
+            if digest(installed) != digest(ROOT / 'src/rc_mini_v3/rc_mini_v3' / f'{module}.py'):
+                raise ValueError(f'Installed {module} differs from source')
     models = []
     if mode != "webcam":
         models.append(ROOT / "models/best.pt")

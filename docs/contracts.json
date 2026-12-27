@@ -90,14 +90,14 @@
       "name": "/rc_car/global_goal",
       "type": "rc_interfaces/msg/TargetMap",
       "provider": "rc_vision/webcam_yolo_node",
-      "consumer": "rc_mini_v3/rc_follower"
+      "consumer": "diagnostic only; follower does not subscribe"
     },
     {
       "kind": "topic",
       "name": "/rc_vision/rc_car_point",
       "type": "geometry_msgs/msg/PointStamped",
-      "provider": "rc_vision/webcam_yolo_node",
-      "consumer": "diagnostic"
+      "provider": "team webcam or rc_vision/webcam_yolo_node",
+      "consumer": "rc_mini_v3/rc_follower"
     },
     {
       "kind": "topic",
@@ -250,8 +250,8 @@
       "kind": "topic",
       "name": "/rc_event/started",
       "type": "std_msgs/msg/String",
-      "provider": "optional external ROI event publisher (not provided)",
-      "consumer": "rc_follower when require_start_event=true",
+      "provider": "team external ROI event publisher (not implemented in bundled webcam)",
+      "consumer": "rc_follower (required in real modes)",
       "qos": {
         "reliability": "RELIABLE",
         "durability": "TRANSIENT_LOCAL",

@@ -1,6 +1,6 @@
 # 외부 웹캠 — SLAM 지도 좌표 교정 및 ROS 연동
 
-> V3에서 TargetMap은 rc_follower가 소비한다. [V3 실행 가이드](../INTEGRATION.md) / [V3 실기 구조](V3_RUNTIME.md).
+> V3에서 rc_follower는 /rc_vision/rc_car_point와 /rc_event/started를 소비한다. TargetMap은 진단용으로 보존한다. [V3 실행 가이드](../INTEGRATION.md) / [V3 실기 구조](V3_RUNTIME.md).
 
 
 ## 현재 범위
@@ -70,11 +70,11 @@ sha256sum ~/.ros/rc_vision/webcam_map_calibration.json
 | Topic | 타입 | frame | 조건 |
 |---|---|---|---|
 | /rc_car/global_goal | rc_interfaces/msg/TargetMap | map | 탐지 상태 및 승인된 단일 RC Car 지도 좌표 |
-| /rc_vision/rc_car_point | geometry_msgs/msg/PointStamped | map | 승인된 교정 내 RC Car 진단 좌표 |
+| /rc_vision/rc_car_point | geometry_msgs/msg/PointStamped | map | 승인된 교정 내 단일 RC Car 제어용 좌표 |
 | /rc_vision/dummy_point | geometry_msgs/msg/PointStamped | map | 승인된 교정 내 Dummy 진단 좌표 |
 | /rc_vision/target_point | geometry_msgs/msg/PointStamped | map | 승인된 교정 내 전체 검출 진단 좌표 |
 
-모든 좌표 m, z=0; RELIABLE/VOLATILE/KEEP_LAST depth=5. USB stamp는 PC 프레임 수신 시각이며 촬영 시각/시간 동기 검증은 남아 있다. 관제는 점 진단 토픽이 아닌 TargetMap만 소비한다. 다중 RC Car 탐지, 미검출, 투영 영역 이탈, 교정 미승인, 카메라 오류, 처리 실패는 position_valid=false, position=(0,0,0)으로 발행한다. detected는 좌표 유효성과 독립적인 모델 검출 상태이다. 미발행/중단 시 관제는 자체 freshness timeout으로 무효 처리해야 한다.
+모든 좌표 m, z=0; RELIABLE/VOLATILE/KEEP_LAST depth=5. USB stamp는 PC 프레임 수신 시각이며 촬영 시각/시간 동기 검증은 남아 있다. 관제는 승인된 단일 RC의 PointStamped를 소비한다. ROI start는 별도 팀 발행자가 필요하다. 다중 RC Car 탐지, 미검출, 투영 영역 이탈, 교정 미승인, 카메라 오류, 처리 실패 시 PointStamped는 발행하지 않고 진단 TargetMap만 position_valid=false, position=(0,0,0)으로 발행한다. detected는 좌표 유효성과 독립적인 모델 검출 상태이다. 미발행/중단 시 관제는 자체 freshness timeout으로 무효 처리해야 한다.
 
 다른 터미널에 같은 overlay/Domain/Discovery 적용 후:
 ```bash
@@ -82,4 +82,4 @@ ros2 topic echo /rc_car/global_goal
 ros2 topic echo /rc_vision/rc_car_point
 ```
 
-기존 IDL/Topic/QoS는 유지한다. rc_follower는 유효 TargetMap을 구독하여 대상 앞 이격점을 계산하며, OAK-D 관측을 내부에서 처리한다. 비전 노드는 속도 명령이나 Action을 발행하지 않는다. 실제 TF/시간 및 독립 정지 검증은 현장에서 수행한다.
+기존 IDL/Topic/QoS는 유지한다. rc_follower는 신선한 유효 PointStamped 및 ROI 출발 이벤트를 구독하여 대상 앞 이격점을 계산하며, OAK-D 관측을 내부에서 처리한다. 비전 노드는 속도 명령이나 Action을 발행하지 않는다. 실제 TF/시간 및 독립 정지 검증은 현장에서 수행한다.

@@ -7,6 +7,7 @@
 
 /**/rc_follower:
   ros__parameters:
+    manual_real: false  # simulation only; no real robot readiness
     # 가상 OAK-D 토픽 (turtlebot4_gz_bringup 의 ros_gz_bridge). 가상에는 compressed 토픽이 없어서 raw 를 쓴다
     rgb_topic: "oakd/rgb/preview/image_raw"
     rgb_compressed: false

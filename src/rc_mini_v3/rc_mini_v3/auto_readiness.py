@@ -261,9 +261,16 @@ class AutoReadiness:
                 and any(s.node_namespace == ns and s.node_name == 'create3_repub' for s in subs)
                 and not self.node.get_publishers_info_by_topic(ns + '/cmd_vel_unstamped'))
 
-    def ready(self, expected):
+    def ready(self, expected, managed_startup=True):
         active = self.lifecycle(self.LOCAL + self.NAV)
-        manager_ready = self.nav_startup_ready()
+        if managed_startup:
+            manager_ready = self.nav_startup_ready()
+        else:
+            now = time.monotonic()
+            self._poll_read(self.MANAGER, self.manager_status, Trigger.Request,
+                            lambda response: response.success, now)
+            manager_ready = self._has_state(self.MANAGER, True, now)
+            self.manager_confirmed = manager_ready
         # AMCL need not publish while stationary; request a real scan update, not a fabricated pose.
         now = time.monotonic()
         if (self.nomotion_future is not None and not self.nomotion_future.done()
@@ -362,7 +369,9 @@ class AutoReadiness:
             sent = getattr(self, 'start_sent', None)
             reply = getattr(self, 'start_reply', None)
             confirmed = getattr(self, 'manager_confirmed', False)
-            if sent is None:
+            if not getattr(n, 'launch_managed', True):
+                detail = 'manual Nav2 autostart; read-only manager is_active check'
+            elif sent is None:
                 detail = 'waiting for fresh unconfigured states + manager service round trip + discovery settle'
             else:
                 detail = f'STARTUP requested once, elapsed={mono-sent:.1f}s, reply={reply}, manager_confirmed={confirmed}'
@@ -371,15 +380,15 @@ class AutoReadiness:
                'map frame received' if self.grid is not None else 'no map in expected frame')
         target = getattr(n, 'diag_target', None)
         if target is None:
-            detail = 'no TargetMap received on /rc_car/global_goal'
+            detail = 'no PointStamped received on /rc_vision/rc_car_point'
         else:
             msg, received = target
             _, stamp_detail = age(stamp_sec(msg.header.stamp), n.lost_timeout_sec)
-            xy = (msg.position.x, msg.position.y)
-            detail = (f'detected={msg.detected}, position_valid={msg.position_valid}, '
-                      f'frame={msg.header.frame_id!r}, xy=({xy[0]:.3f},{xy[1]:.3f}), '
+            xy = (msg.point.x, msg.point.y)
+            detail = (f'frame={msg.header.frame_id!r}, xy=({xy[0]:.3f},{xy[1]:.3f}), '
                       f'{stamp_detail}, rx_age={mono-received:.3f}s, free_cell={free_cell(self.grid, xy)}')
-        yield ('Webcam TargetMap', self.target(), detail)
+        yield ('Webcam PointStamped', self.target(), detail)
+        yield ('ROI start event', getattr(n, 'started', False), 'String /rc_event/started (not an emergency stop)')
         if stage == 'pre_undock':
             yield ('Initial map cell', free_cell(self.grid, n.initial_xy), f'xy={n.initial_xy}')
             yield velocity_row(True)

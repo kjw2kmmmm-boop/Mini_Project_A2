@@ -23,8 +23,10 @@ V3의 `rc_follower`가 이동 판단 및 표준 ROS Action을 담당한다.
 
 | Interface | Type | 방향 / 용도 |
 |---|---|---|
-| `/rc_car/global_goal` | rc_interfaces/msg/TargetMap | 웹캠 → follower; detected, position_valid, frame_id=map, position.x/y (m) |
-| `/rc_vision/rc_car_point`, `/rc_vision/dummy_point`, `/rc_vision/target_point` | geometry_msgs/msg/PointStamped | 웹캠 → 진단 및 더미 회피 (dummy_point); map, m |
+| `/rc_vision/rc_car_point` | geometry_msgs/msg/PointStamped | 웹캠 → follower; frame_id=map, point.x/y (m), 신선한 stamp |
+| `/rc_event/started` | std_msgs/msg/String | 팀 ROI 발행자 → follower; start 이벤트 필수, RELIABLE/TRANSIENT_LOCAL |
+| `/rc_car/global_goal` | rc_interfaces/msg/TargetMap | 기존 로컬 웹캠 진단 출력; follower 구독 없음 |
+| `/rc_vision/dummy_point`, `/rc_vision/target_point` | geometry_msgs/msg/PointStamped | 웹캠 → 진단 및 더미 회피 (dummy_point); map, m |
 | `/robot2/oakd/rgb/image_raw/compressed` | sensor_msgs/msg/CompressedImage | 로봇 → follower; 원본 compressed RGB |
 | `/robot2/oakd/stereo/image_raw` | sensor_msgs/msg/Image | 로봇 → follower; 원본 실기 16UC1 mm |
 | `/robot2/oakd/rgb/camera_info` | sensor_msgs/msg/CameraInfo | 로봇 → follower; K |
@@ -36,7 +38,8 @@ V3의 `rc_follower`가 이동 판단 및 표준 ROS Action을 담당한다.
 | `/robot2/cmd_vel_nav` → `/robot2/cmd_vel_smoothed` → `/robot2/cmd_vel` | 원본 Nav2 설정: geometry_msgs/msg/TwistStamped | controller/behavior → velocity_smoother → collision_monitor → 로봇 bridge. 실제 토픽/타입/QoS/활성 상태 및 발행자 현장 확인 |
 | `/robot2/collision_monitor_state` | 실제 타입 현장 조회 | 원본 collision_monitor 상태 토픽 설정; 사용 가능 여부 현장 확인 |
 
-웹캠 TargetMap은 기존 publisher depth 5 및 follower subscriber depth 10(ROS 기본 Reliable/Volatile)을 사용한다.
+웹캠 PointStamped는 publisher depth 5 및 follower subscriber depth 10(ROS 기본 Reliable/Volatile)을 사용한다. 로컬 웹캠은 승인/단일 대상 조건을 유지한다. 외부 팀 노드의 승인/단일 대상 정책은 발행자에서 보장해야 한다.
+실기 양쪽 방식에서 출발 이벤트 전까지 undock하지 않으며, 준비 대기 120초 및 undock 상태 확인 15초를 적용한다. 팀 PointStamped에는 교정/검출 유효성 필드가 없어 외부 발행자가 승인된 단일 RC 점만 발행해야 한다. ROI String은 stamp가 없어 이전 latched start와 새 start를 식별할 수 없으므로 새 시험 전에 팀 발행자 상태를 초기화해야 한다.
 RGB/depth는 ApproximateTimeSynchronizer(queue 10, slop 0.1 s)의 기존 흐름을 유지한다.
 센서 실제 encoding, 시간 동기, RGB-D 정합, TF, 속도 publisher 목록은 현장 확인 항목이다.
 `/rc_car/vision/oakd_target_map`, `/rc_car/vision/observe_local`, 별도 MotionPermit는 V3에서 사용하는 관측/허가 경로가 아니다.
@@ -61,9 +64,9 @@ RGB/depth는 ApproximateTimeSynchronizer(queue 10, slop 0.1 s)의 기존 흐름�
 
 ## 원본 실행 흐름과 한계
 
-1. Follower 시작 시 dock 상태를 조회하며, 도크에 있지 않으면 먼저 dock을 요청한다.
+1. 실기 Follower 시작 시 신선한 도크 상태를 검사하며, 도크에 있지 않으면 준비 대기 후 타임아웃한다.
    **따라서 실행 자체가 이동 가능하다.** 초기 단계에서 임의 실행하지 않는다.
-2. 승인된 웹캠 좌표를 수신하고 undock, 원본 초기 pose 설정, Nav2 활성 대기, 작업자 Enter.
+2. 승인된 웹캠 좌표 및 ROI start를 수신하고 undock, 원본 초기 pose 설정, Nav2 활성 및 준비 상태 검증 후 Enter 없이 1차 접근. 터미널별 실행은 Nav2 autostart=true/read-only 검사, 자동 Launch는 기존 지연 STARTUP.
 3. 유효한 OAK-D 좌표 우선, 없으면 웹캠 좌표로 Nav2 목표 반복 갱신.
 4. 근접 시 이동 목표를 취소하고 필요하면 방향 맞춤 목표를 보낸다. 멀어지면 추종 재개.
 5. 둘 다 잃으면 마지막 관측점으로 접근/회전 탐색; 다시 보이면 추종, 실패하면 대기.
@@ -88,7 +91,7 @@ V3 원본은 관측 수신 시각 기반 freshness와 최신 TF를 사용한다.
 
 ## 웹캠 1차 접근 후보 검증
 
-- 웹캠 위치가 주도할 때만 적용한다. 출발/undock/AMCL 준비 조건, ROI 옵션, OAK-D 우선순위, 근거리 추종 및 기존 재탐색 알고리즘은 유지한다. 단, 첫 접근을 승인하기도 전에 관측을 잃으면 미검증 마지막 위치로 이동하지 않는다.
+- 웹캠 위치가 주도할 때만 적용한다. 출발/undock/AMCL 준비 조건, 필수 ROI 이벤트, OAK-D 우선순위, 근거리 추종 및 기존 재탐색 알고리즘은 유지한다. 단, 첫 접근을 승인하기도 전에 관측을 잃으면 미검증 마지막 위치로 이동하지 않는다.
 - 현재 위치 방향 기준 0°, ±30°, ±60°, ±90°, ±120°, ±150°, 180°의 12개 후보. 실기 반경 0.9m 고정(확장 없음), 더미 이격 0.65m, 작은 각도 우선 및 같은 각도에서 더미 이격이 큰 후보 우선.
 - 상대 ROS 토픽 `global_costmap/costmap` (실기 `/robot2/global_costmap/costmap`, OccupancyGrid, Reliable/Transient Local, 기존 1Hz full costmap)을 사용한다. 2.5초 이내 stamp 및 수신 시각이 필요하다. unknown/지도 밖/점유 셀은 거부한다.
 - 후보 중심은 비용 99 이상 금지, 반경 0.21m의 보수적 원형 footprint(기존 0.189m + 여유)와 겹치는 lethal(100)/unknown 셀을 거부한다. 후보→RC카 직선은 grid supercover로 lethal/unknown 차단을 확인한다. inflation만으로 시야를 차단하지 않는다.

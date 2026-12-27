@@ -38,7 +38,7 @@ class LaunchTests(unittest.TestCase):
         self.assertFalse(gate.feed(b'ROKEY_V3_NAV2_READY\n'))
 
     def run_fake(self, pre=True, undock_status=4, post=True, ready=True,
-                 running=True, finish=True, require_start_event=False, started=False):
+                 running=True, finish=True, require_start_event=False, started=False, manual=False):
         nav = Mock()
         nav.undock_status = undock_status
         auto = Mock()
@@ -47,7 +47,7 @@ class LaunchTests(unittest.TestCase):
         auto.ready.return_value = ready
         auto.running_ok.return_value = running
         auto.samples = {'amcl': 'old'}
-        node = SimpleNamespace(navigator=nav, auto=auto, launch_managed=True,
+        node = SimpleNamespace(navigator=nav, auto=auto, launch_managed=not manual, manual_real=manual,
                                webcam=((1., 2.), 99.), require_start_event=require_start_event, started=started, initial_xy=[0., 0.],
                                initial_direction=SimpleNamespace(name='NORTH'),
                                wait_ready=lambda pred, *args: pred(),
@@ -65,6 +65,22 @@ class LaunchTests(unittest.TestCase):
             except KeyboardInterrupt:
                 pass
         return nav, auto, node, stream.getvalue()
+
+    def test_manual_real_waits_for_event_and_uses_read_only_manager(self):
+        nav, auto, _, output = self.run_fake(manual=True, require_start_event=True, started=False)
+        nav.undock.assert_not_called()
+        self.assertNotIn('ROKEY_V3_NAV2_READY', output)
+        nav, auto, _, output = self.run_fake(manual=True, require_start_event=True, started=True)
+        nav.undock.assert_called_once()
+        auto.ready.assert_called_once_with(nav.getPoseStamped.return_value, managed_startup=False)
+        nav.waitUntilNav2Active.assert_not_called()
+        self.assertNotIn('ROKEY_V3_NAV2_READY', output)
+
+    def test_manual_real_failed_readiness_no_follow(self):
+        nav, auto, node, _ = self.run_fake(manual=True, require_start_event=True, started=True, ready=False)
+        nav.undock.assert_called_once()
+        self.assertFalse(node.following)
+        node.approach.assert_not_called()
 
     def test_pre_gate_failure_no_motion(self):
         nav, _, _, output = self.run_fake(pre=False)

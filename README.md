@@ -15,14 +15,16 @@ ROKEY 협동4 · 통합 실행 기준 `kim_integrated_ws` · ROS 2 Jazzy / Ubunt
 | 위치 | 기능 |
 |---|---|
 | USER PC (GPU 권장) | V3 OAK-D RGB-D 추론 및 추종 판단, AMCL, Nav2, RViz; local 선택 시 USB 웹캠도 실행 |
-| 팀원 PC (external 선택) | USB 웹캠 YOLO / map 변환, TargetMap 전송 |
+| 팀원 PC (external 선택) | USB 웹캠 YOLO / map 변환, PointStamped 및 ROI 출발 이벤트 전송 |
 | TurtleBot4 /robot2 | OAK-D RGB-D, LiDAR, odom, TF, 도킹 및 Create 3 구동 |
 | ROS 2 | Domain 2, Fast DDS, Discovery Server ID 2/UDP 11811, 저장 지도 robot2_map_v2 |
 
 ![V3 실제 ROS 2 통신](docs/images/V3_ROS_Communication.png)
 
+> 위 기존 구조도는 이전 통합 버전의 기록이며, 현재 출발/좌표 토픽은 아래 본문과 [인터페이스](docs/INTERFACES.md)가 우선합니다.
+
 실기 V3의 관제 기능은 `rc_mini_v3`의 `rc_follower` 노드가 수행합니다.
-외부 USB 웹캠은 `/rc_car/global_goal` (`rc_interfaces/msg/TargetMap`)로 지도 위치를 보내고,
+외부 USB 웹캠은 `/rc_vision/rc_car_point` (`geometry_msgs/msg/PointStamped`)로 지도 위치를 보내고, 팀 ROI 노드는 `/rc_event/started` (String)로 출발 신호를 보냅니다.
 OAK-D 결과는 follower 내부에서 계산합니다. Follower는 TurtleBot4Navigator를 통해 Nav2 액션을 사용하며 직접 속도를 발행하지 않습니다.
 원본 TurtleBot4 Nav2의 velocity_smoother/collision_monitor는 유지됩니다. 독립적인 프로젝트 안전 게이트를 추가한 구조는 아니므로,
 독립 정지 수단·실제 속도 경로·watchdog 확인을 생략할 수 없습니다.
@@ -31,8 +33,8 @@ OAK-D 결과는 follower 내부에서 계산합니다. Follower는 TurtleBot4Nav
 
 ![V3 실행 흐름](docs/images/V3_Unified_Flow.png)
 
-- 도크에서 웹캠의 승인된 유효 map 좌표를 기다리고, 수신 후 undock.
-- AMCL 초기 위치와 Nav2 준비를 확인하고 작업자 Enter 후 1차 접근.
+- 도크에서 신선한 유효 map 좌표와 ROI 출발 신호를 모두 기다리고, 준비 조건 충족 후 undock.
+- AMCL 초기 위치와 Nav2 준비를 확인하면 Enter 없이 1차 접근 후보 검증 및 이동.
 - OAK-D 2 m 이내 유효 관측을 우선하여 Nav2 목표 갱신, 상실 시 웹캠으로 복귀.
 - 근접 정지 및 재추종(기본 0.9 m / 0.9 m), 두 관측이 1.2초 동안 유효하지 않으면 마지막 관측점 부근에서 회전 탐색.
 - 찾으면 다시 추종하고, 찾지 못하면 정지 대기. 정상 종료는 원본 복귀/도킹 절차를 사용.
@@ -45,7 +47,7 @@ OAK-D 결과는 follower 내부에서 계산합니다. Follower는 TurtleBot4Nav
 | 경로 | 역할 |
 |---|---|
 | [src/rc_bringup](src/rc_bringup) | V3 실기 ROS 2 Launch 통합 실행 |
-| [src/rc_vision](src/rc_vision) | 외부 웹캠, SLAM map 직접 교정, TargetMap 발행 |
+| [src/rc_vision](src/rc_vision) | 외부 웹캠, SLAM map 직접 교정, PointStamped 발행 (TargetMap 진단 유지) |
 | [src/rc_mini_v3](src/rc_mini_v3) | 원본 V3 follower, RGB-D 처리, 목표 갱신 및 회전 탐색 |
 | [src/rc_interfaces](src/rc_interfaces) | 공유 ROS 메시지/서비스/액션 (중복 제거한 원본 IDL) |
 | [src/rc_navigation](src/rc_navigation) | 기본 지도 설치 및 공급 |
@@ -82,7 +84,7 @@ bash scripts/run_real_scenario.sh authorize_motion:=true
 이미 환경/교정을 설정한 셸에서는 Launch 명령을 직접 실행할 수 있다.
 `rviz:=false` 옵션으로 별도 RViz를 사용할 수 있다. tmux/zenity 설치 불필요. 승인된 교정 환경변수 및 현장 확인이 선행되어야 한다.
 
-자동 Launch는 dummy_costmap도 실행합니다. ROI 이벤트를 추가로 기다리려면 `require_start_event:=true`를 지정합니다 (외부 발행자 필요).
+자동 Launch는 dummy_costmap도 실행합니다. ROI 이벤트는 실기에서 필수입니다. 팀 ROI 발행자를 먼저 실행하며, 통합 웹캠 어댑터는 ROI 이벤트를 자체 생성하지 않습니다.
 기존 순서를 유지하며 도크·유효 웹캠 좌표, undock 결과, Nav2·AMCL·TF·센서·속도 경로 준비 상태를 자동 확인한다.
 정상 복귀·도킹은 `/robot2/rc_follower/finish` 서비스로 요청한다. Launch Ctrl+C는 비상정지가 아니다.
 [간편 실행, 자동 실패 조건 진단 및 종료 방법](docs/QUICK_RUN.md).
@@ -95,7 +97,7 @@ bash scripts/run_real_scenario.sh authorize_motion:=true
 
 ### 방법 B — 기존 터미널별 실행
 
-기존 `scripts/mission.sh` 사용법은 동일합니다.
+터미널별 실행도 팀의 PointStamped + ROI 출발 이벤트 방식으로 통일했습니다. 외부 웹캠에서는 관제 PC의 웹캠 실행을 생략합니다.
 
 | 순서 | 명령 (독립 터미널, 같은 venv) |
 |---|---|
@@ -103,9 +105,11 @@ bash scripts/run_real_scenario.sh authorize_motion:=true
 | 1. 위치 추정 | `bash scripts/mission.sh real localization` |
 | 2. RViz | `bash scripts/mission.sh real rviz` |
 | 3. 웹캠 | 승인된 환경변수 설정 후 `bash scripts/mission.sh real webcam` |
+| 3-1. 더미 | `bash scripts/mission.sh real dummy` |
 | 4. Follower | 모든 현장 안전 조건 충족 후 `bash scripts/mission.sh real follower` |
-| 5. Nav2 | follower 로그 [3/4] 후 `bash scripts/mission.sh real nav2` |
+| 5. Nav2 | follower 로그 [3/4] 후 `bash scripts/mission.sh real nav2` (YES 확인 후 자동 준비 검사; follower Enter 없음) |
 
+팀원 ROI 노드의 출발 이벤트는 새 시험에서 발생하도록 관리합니다. 이전 latched start는 String에서 구별하지 못합니다.
 3~5 실행 전 [승인 교정 및 정지/도킹 주의사항](INTEGRATION.md)을 확인합니다.
 실기 단계 실행은 팀의 현장 책임자 승인, 제어권, 물리 정지 수단 및 안전 확인이 필요합니다.
 별도 Gazebo 실행은 Domain 50의 `scripts/mission.sh sim ...`를 사용합니다.

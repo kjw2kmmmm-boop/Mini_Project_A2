@@ -6,7 +6,7 @@
 새 터미널에서 기존 ROS overlay를 자동 source하는 설정을 피한다. 기존 rokey_venv는 Python 3.12 및 ROS cv_bridge와 호환되어야 한다. ROS Jazzy, colcon, rosdep, Gazebo Harmonic 의존성 필요.
 
 ```bash
-cd ~/ROKEY/Mini_Project_A2  # 실제 kim_integrated_ws 체크아웃 위치로 변경
+cd ~/ROKEY/Mini_Project_A2  # 실제 feat/v3-following-enhancement 체크아웃 위치로 변경
 source /opt/ros/jazzy/setup.bash
 source ~/venvs/rokey_venv/bin/activate
 rosdep install --from-paths src --ignore-src -r -y --rosdistro jazzy
@@ -40,20 +40,20 @@ bash scripts/integrated_preflight.sh local
 각 단계는 독립된 새 터미널에서, ROS overlay를 미리 source하지 않고 실행한다. venv는 활성화한다. `scripts/mission.sh`가 ROS 및 통합 overlay와 기존 공식 discovery 설정을 불러온다. 실패 시 진행하지 않는다. 기존 /robot2 onboard 서비스는 유지하고 다른 PC의 Nav2, localization, webcam, follower 중복 실행을 금지한다.
 
 ```bash
-cd ~/ROKEY/Mini_Project_A2  # 실제 kim_integrated_ws 체크아웃 위치로 변경
+cd ~/ROKEY/Mini_Project_A2  # 실제 feat/v3-following-enhancement 체크아웃 위치로 변경
 bash scripts/mission.sh real check
 ```
 각 터미널에서 같은 디렉터리로 이동 후 아래 순서로 실행한다. 수동 실기 실행에서는 웹캠과 함께 별도 터미널에서 `bash scripts/mission.sh real dummy`를 실행하고 종료 시 함께 중단한다. 자동 Launch에서는 별도 명령 불필요.
 
 1. `bash scripts/mission.sh real localization`
 2. `bash scripts/mission.sh real rviz`
-3. 웹캠: 팀원이 승인한 실제 카메라 번호, JSON 절대경로, 승인 SHA256을 환경변수 CAMERA_ID, CALIBRATION_FILE, CALIBRATION_SHA256에 설정한 뒤 `bash scripts/mission.sh real webcam`. 원본 노드의 approved=true 및 position_valid=true 확인. 파일 해시 일치만으로 물리 정확도가 증명되지는 않는다. 승인 파일이 없으면 docs/WEBCAM_MAP.md에 따라 현장 보정/독립 검증 후 승인한다. 최신 팀 NPY 및 업데이트된 기준점과 교정 승인 절차는 [웹캠 분산 실행](docs/DISTRIBUTED_WEBCAM.md)을 참고한다. 외부 웹캠 사용 시 관제 PC의 3단계는 생략한다.
-4. **Follower 실행 자체가 이동 가능하다(도크 밖에서 시작하면 먼저 dock 요청).** 로봇을 도크에 둔 상태에서 현장 책임자 승인, 주변 안전, 독립 물리 정지 수단, watchdog, 제어권 확인 후 `bash scripts/mission.sh real follower`. YES 확인 후 시작하며 유효한 웹캠 좌표를 받으면 undock한다.
-5. follower 로그 [3/4] 이후 `bash scripts/mission.sh real nav2`. YES 확인. RViz에서 undock 직후 초기 위치와 방향 확인 후 follower 터미널 Enter. 실제 위치가 다르면 원본 YAML의 초기 위치를 현장 검증값으로 조정하고 기록한다.
+3. 웹캠: 팀원이 승인한 실제 카메라 번호, JSON 절대경로, 승인 SHA256을 환경변수 CAMERA_ID, CALIBRATION_FILE, CALIBRATION_SHA256에 설정한 뒤 `bash scripts/mission.sh real webcam`. 원본 노드의 교정 승인 및 유효한 PointStamped 발행 확인. 파일 해시 일치만으로 물리 정확도가 증명되지는 않는다. 승인 파일이 없으면 docs/WEBCAM_MAP.md에 따라 현장 보정/독립 검증 후 승인한다. 최신 팀 NPY 및 업데이트된 기준점과 교정 승인 절차는 [웹캠 분산 실행](docs/DISTRIBUTED_WEBCAM.md)을 참고한다. 외부 웹캠 사용 시 관제 PC의 3단계는 생략한다. 팀원 PC에서 좌표/ROI 이벤트 발행 노드를 모두 실행한 상태여야 한다. `scripts/integrated_preflight.sh graph`에서 /rc_vision/rc_car_point (PointStamped, RELIABLE/VOLATILE) 및 /rc_event/started (String, RELIABLE/TRANSIENT_LOCAL)가 각각 한 발행자인지 확인한다. 통합 USB 웹캠은 이벤트를 생성하지 않으므로 local 방식도 별도 팀 ROI 노드가 필요하다.
+4. **Follower 실행 자체가 이동 가능하다. 실기는 도크 밖에서 자동 dock하지 않고 준비 조건을 기다린다.** 로봇을 도크에 둔 상태에서 현장 책임자 승인, 주변 안전, 독립 물리 정지 수단, watchdog, 제어권 확인 후 `bash scripts/mission.sh real follower`. YES는 현장 실행 승인이다. 신선한 유효 RC카 좌표와 팀 ROI start 이벤트 및 도크/AMCL/map/undock 준비 조건이 충족되면 undock한다.
+5. follower 로그 [3/4] 이후 `bash scripts/mission.sh real nav2`. YES 확인 후 vendor Nav2가 autostart=true로 실행된다. Follower는 read-only Lifecycle/manager, AMCL/TF, scan/odom/RGB-D, 신선한 RC 점, ROI 이벤트, 속도 경로를 확인하고 Enter 없이 1차 접근 검증을 시작한다. 자동 Launch 전용 STARTUP 요청은 보내지 않는다. 실제 초기 자세가 다르면 실행을 중단하고 현장 검증값으로 YAML을 조정한다.
 6. 종료: follower Ctrl+C는 원본 복귀/도킹 동작을 요청한다(목표 전송 이후에만). Nav2와 localization을 먼저 끄지 않는다. 다시 Ctrl+C는 취소 요청이다. 비상 시 물리 정지 수단 사용. 종료 및 정지 확인 후 다른 터미널 종료.
 
 ## Gazebo
-실기와 분리된 새 터미널에서 `bash scripts/mission.sh sim start`, 별도 터미널에서 `bash scripts/mission.sh sim follower`, 별도 터미널에서 `bash scripts/mission.sh sim fake 2.0 1.0` (RViz에서 빈 좌표 확인 후 변경). fake 종료 후 `bash scripts/mission.sh sim fake lost lost`로 놓침을 시험한다. 도메인 50 localhost 전용, namespace 없음. 원본 warehouse에는 RC카가 없어 OAK-D 실제 검출은 검증할 수 없다.
+실기와 분리된 새 터미널에서 `bash scripts/mission.sh sim start`, 별도 터미널에서 `bash scripts/mission.sh sim follower`, 별도 터미널에서 `bash scripts/mission.sh sim fake 2.0 1.0` (RViz에서 빈 좌표 확인 후 변경). 별도 터미널 `bash scripts/mission.sh sim start-event`로 출발 신호를 보낸다(가상에서만). fake publisher를 Ctrl+C로 중단하면 좌표 상실을 시험한다. 도메인 50 localhost 전용, namespace 없음. 원본 warehouse에는 RC카가 없어 OAK-D 실제 검출은 검증할 수 없다.
 
 ## 보존 및 검증
 - SOURCE_MANIFEST.csv와 VALIDATION.txt는 최초 통합 시점의 원본 기록이다. 문서/진단 개선은 별도 커밋이다. `python3 scripts/check_integrated_baseline.py`는 manifest에 기록된 src/models/reference의 원본 자산을 확인한다.

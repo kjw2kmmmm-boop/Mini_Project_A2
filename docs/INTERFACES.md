@@ -1,16 +1,16 @@
 # V3 ROS 2 인터페이스
 
 실기 통신의 전체 설명과 파라미터는 [V3_RUNTIME.md](V3_RUNTIME.md) 참조.
-프로젝트의 활성 사용자 메시지는 `rc_interfaces/msg/TargetMap`이다. 다른 기존 IDL은 호환성을 위해 그대로 유지하나 V3에서 사용하지 않는다.
+실기 제어는 표준 PointStamped와 String을 사용한다. 사용자 IDL TargetMap은 로컬 웹캠 진단 출력 및 호환성을 위해 보존한다.
 아래는 소스/설정 기준 예상 통신이며 실제 타입, QoS, 발행자 및 제어권을 현장에서 확인한다.
 
 | Endpoint | Type | 발행/서버 → 구독/클라이언트 |
 |---|---|---|
-| `/rc_car/global_goal` | `rc_interfaces/msg/TargetMap` | rc_vision/webcam_yolo_node → rc_mini_v3/rc_follower |
-| `/rc_vision/rc_car_point` | `geometry_msgs/msg/PointStamped` | rc_vision/webcam_yolo_node → diagnostic |
+| `/rc_car/global_goal` | `rc_interfaces/msg/TargetMap` | rc_vision/webcam_yolo_node → 진단 (follower 미구독) |
+| `/rc_vision/rc_car_point` | `geometry_msgs/msg/PointStamped` | 팀 웹캠 또는 rc_vision/webcam_yolo_node → rc_follower (RELIABLE/VOLATILE) |
 | `/rc_vision/dummy_point` | `geometry_msgs/msg/PointStamped` | rc_vision/webcam_yolo_node → rc_follower/dummy_costmap |
 | `/robot2/yolo_obstacles` | `sensor_msgs/msg/PointCloud2` | dummy_costmap → Nav2 global/local obstacle layers |
-| `/rc_event/started` | `std_msgs/msg/String` | optional external ROI publisher → follower (Reliable/Transient Local, enabled only with require_start_event) |
+| `/rc_event/started` | `std_msgs/msg/String` | 팀 ROI 발행자 → follower (Reliable/Transient Local, 실기 필수) |
 | `/rc_vision/target_point` | `geometry_msgs/msg/PointStamped` | rc_vision/webcam_yolo_node → diagnostic |
 | `/robot2/oakd/rgb/image_raw/compressed` | `sensor_msgs/msg/CompressedImage` | TurtleBot4 → rc_follower |
 | `/robot2/oakd/stereo/image_raw` | `sensor_msgs/msg/Image` | TurtleBot4 → rc_follower |

@@ -1,5 +1,7 @@
 # ryu 기능 통합 (현장 재시험 대기)
 
+> 아래는 최초 통합 이력이다. 이후 실제 팀 인터페이스를 확인해 PointStamped + 필수 ROI 이벤트로 변경했으며, 자동/터미널별 출발 및 1차 접근 검증은 [최신 V3 설명](V3_RUNTIME.md) 및 [통합 실행](../INTEGRATION.md)을 따른다.
+
 - 기준: kim_integrated_ws 3be5f145219e9955e8e79d227a8f611770c2b96a
 - 팀원 소스: ryu 20c4705a7979a4e88755c492322368b36bdde5ee
 - Nav2 lifecycle 복구, launch-managed 준비 조건, RGB-D 시각 동기화, TargetMap 유효성/시각 검사, 분산 웹캠, 정상 종료 서비스, IDL, 모델/지도 및 속도 제어 경로 유지.

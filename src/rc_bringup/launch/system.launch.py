@@ -114,7 +114,7 @@ def setup(context):
                     parameters=[str(root / 'src/rc_mini_v3/config/rc_follower.yaml'),
                                 {'model_path': str(root / 'models/best.pt'),
                                  'launch_managed': True, 'wait_enter_before_go': False,
-                                 'require_start_event': LaunchConfiguration('require_start_event').perform(context) == 'true'}],
+                                 'require_start_event': True, 'manual_real': False}],
                     sigterm_timeout='15', sigkill_timeout='10')
     # Only the follower's dedicated marker after confirmed undock can release Nav2.
     # ProcessIO can split lines arbitrarily; consume bytes and trigger at most once.
@@ -148,7 +148,7 @@ def setup(context):
         actions.insert(0, RegisterEventHandler(OnProcessExit(target_action=webcam, on_exit=webcam_exit)))
         actions.append(webcam)
     else:
-        actions.append(LogInfo(msg='External webcam: receiving /rc_car/global_goal; no local USB node'))
+        actions.append(LogInfo(msg='External webcam: receiving /rc_vision/rc_car_point + /rc_event/started; no local USB node'))
     return actions + [follower]
 
 
@@ -156,7 +156,7 @@ def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument('authorize_motion', default_value='false', choices=['true', 'false']),
         DeclareLaunchArgument('webcam_source', default_value='local', choices=['local', 'external']),
-        DeclareLaunchArgument('require_start_event', default_value='false', choices=['true', 'false']),
+        DeclareLaunchArgument('require_start_event', default_value='true', choices=['true']),
         DeclareLaunchArgument('rviz', default_value='true', choices=['true', 'false']),
         OpaqueFunction(function=setup),
     ])

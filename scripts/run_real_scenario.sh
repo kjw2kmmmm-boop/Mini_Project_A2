@@ -4,7 +4,7 @@ set -eo pipefail
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$ROOT"
 if [[ ${1:-} == --help || ${1:-} == -h ]]; then
-    echo 'Usage: bash scripts/run_real_scenario.sh authorize_motion:=true [webcam_source:=local|external] [rviz:=true|false]'
+    echo 'Usage: bash scripts/run_real_scenario.sh authorize_motion:=true [webcam_source:=local|external] [rviz:=true|false] [require_start_event:=true]'
     exit 0
 fi
 [[ -z ${ROS_DISTRO:-} && -z ${AMENT_PREFIX_PATH:-} && -z ${COLCON_PREFIX_PATH:-} ]] ||
@@ -14,7 +14,7 @@ webcam_source=local
 for arg in "$@"; do
     case "$arg" in
         authorize_motion:=true) authorized=true ;;
-        rviz:=true|rviz:=false) ;;
+        rviz:=true|rviz:=false|require_start_event:=true) ;;
         webcam_source:=local|webcam_source:=external) webcam_source="${arg#*=}" ;;
         *) echo "Unsupported argument: $arg" >&2; exit 2 ;;
     esac

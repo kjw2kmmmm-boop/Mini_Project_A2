@@ -22,7 +22,7 @@ if [[ $mode == graph ]]; then
     echo "=== Nodes ==="; timeout 15 ros2 node list
     echo "=== Topics and types ==="; timeout 15 ros2 topic list -t
     echo "=== Actions and types ==="; timeout 15 ros2 action list -t
-    for name in /rc_car/global_goal /robot2/scan /robot2/odom \
+    for name in /rc_vision/rc_car_point /rc_event/started /rc_vision/dummy_point /robot2/scan /robot2/odom \
         /robot2/oakd/rgb/image_raw/compressed /robot2/oakd/stereo/image_raw \
         /robot2/oakd/rgb/camera_info /robot2/tf /robot2/tf_static \
         /robot2/cmd_vel_nav /robot2/cmd_vel_smoothed /robot2/collision_monitor_state \

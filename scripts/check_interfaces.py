@@ -43,12 +43,12 @@ def check():
     docs = (ROOT/'docs/INTERFACES.md').read_text()
     for e in contract['endpoints']:
         require(e['name'] in docs and e['type'] in docs, f'Missing endpoint documentation: {e["name"]}')
-    require('/rc_car/global_goal' in names and '/robot2/navigate_to_pose' in names, 'Missing V3 endpoint')
+    require(all(name in names for name in ('/rc_vision/rc_car_point','/rc_event/started','/robot2/navigate_to_pose')), 'Missing V3 endpoint')
     vision = ROOT/'src/rc_vision'
     follower = ROOT/'src/rc_mini_v3'
     for filename, expected in (
         (vision/'config/webcam_params.yaml', ['"/rc_car/global_goal"', 'robot2_map_v2']),
-        (follower/'config/rc_follower.yaml', ['"/rc_car/global_goal"', 'oakd/rgb/image_raw/compressed',
+        (follower/'config/rc_follower.yaml', ['"/rc_vision/rc_car_point"', 'require_start_event: true', 'oakd/rgb/image_raw/compressed',
                                              'oakd/stereo/image_raw', 'oakd/rgb/camera_info']),
         (vision/'setup.py', ['webcam_yolo_node = rc_vision.webcam_yolo_node:main',
                              'weights/webcam/yolo8n_best.pt']),
