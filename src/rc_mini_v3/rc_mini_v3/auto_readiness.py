@@ -1,4 +1,4 @@
-"""Launch-only observation/readiness gate. No velocity publication or safety certification."""
+"""실물 자동/터미널 실행의 준비상태 검사. 직접 속도를 발행하거나 안전을 인증하지 않는다."""
 import math
 import time
 
@@ -21,6 +21,7 @@ def stamp_sec(stamp):
 
 
 def fresh(now, stamp, max_age, future_slack=0.2):
+    # 원본 ROS timestamp의 지연과 미래 시각 오차를 함께 제한한다.
     return math.isfinite(stamp) and -future_slack <= now - stamp <= max_age
 
 
@@ -40,8 +41,10 @@ def free_cell(grid, xy):
         return False
     dx, dy = xy[0] - info.origin.position.x, xy[1] - info.origin.position.y
     a = yaw(info.origin.orientation)
-    col = math.floor((math.cos(a)*dx + math.sin(a)*dy)/info.resolution)
-    row = math.floor((-math.sin(a)*dx + math.cos(a)*dy)/info.resolution)
+    # 회전된 SLAM 지도 원점도 처리하며 동일한 sin/cos를 재사용한다.
+    c, s = math.cos(a), math.sin(a)
+    col = math.floor((c*dx + s*dy)/info.resolution)
+    row = math.floor((-s*dx + c*dy)/info.resolution)
     index = row*info.width + col
     return (0 <= col < info.width and 0 <= row < info.height
             and 0 <= index < len(grid.data) and grid.data[index] == 0)
@@ -119,6 +122,7 @@ class AutoReadiness:
             pass
         future.cancel()
 
+    # 읽기 전용 서비스의 응답 지연을 제한하고, 오래된 상태를 무한 신뢰하지 않는다.
     def _poll_read(self, name, client, request, extract, now):
         entry = self.pending.get(name)
         if entry is not None:
@@ -155,7 +159,8 @@ class AutoReadiness:
         return all(self._has_state(name, State.PRIMARY_STATE_ACTIVE, now) for name in names)
 
     def nav_startup_ready(self):
-        """Start the official manager once, after actual read-only service round trips."""
+        """공식 lifecycle manager에 조회 확인 후 STARTUP을 한 번만 요청한다."""
+        # DDS 응답 확인 후 한 번만 요청하여 응답 유실 시 중복 요청을 막는다.
         now = time.monotonic()
         all_active = all(self._has_state(n, State.PRIMARY_STATE_ACTIVE, now) for n in self.NAV)
         if self.start_sent is None or all_active:
@@ -202,6 +207,7 @@ class AutoReadiness:
         return (self.node.webcam_live and target is not None and fresh(self.node.now_sec(), target[1], self.node.lost_timeout_sec)
                 and free_cell(self.grid, target[0]))
 
+    # 도킹 중에는 센서 전원이 제한될 수 있어 출발 전/후 게이트를 분리한다.
     def pre_undock(self):
         return (self.docked(True) and self.lifecycle(self.LOCAL) and self.target()
                 and free_cell(self.grid, self.node.initial_xy)
@@ -227,6 +233,7 @@ class AutoReadiness:
             return None
         return t if fresh(self.node.now_sec(), stamp_sec(t.header.stamp), 2.0, 1.2) else None
 
+    # 실제 초기 위치와 AMCL·TF 일치 여부, 공분산 및 지도 셀을 함께 확인한다.
     def pose_ok(self, expected):
         msg = self.observation('amcl', 5.0)
         t = self.transform()
@@ -251,6 +258,7 @@ class AutoReadiness:
         return (all(p.node_namespace == ns and p.node_name == 'teleop_twist_joy_node' for p in pubs)
                 and not self.node.get_publishers_info_by_topic(ns + '/cmd_vel_unstamped'))
 
+    # Nav2 collision_monitor→Create3 bridge 경로와 허용된 발행자만 검사한다.
     def velocity_path(self):
         ns = self.node.get_namespace()
         publishers = self.node.get_publishers_info_by_topic(ns + '/cmd_vel')
@@ -290,6 +298,7 @@ class AutoReadiness:
                 and self.node.navigator.nav_to_pose_client.server_is_ready()
                 and self.node.navigator.spin_client.server_is_ready())
 
+    # 주행 중에도 lifecycle·센서·TF·속도 경로를 다시 확인한다.
     def running_ok(self):
         return (self.lifecycle(self.LOCAL + self.NAV) and self.sensor_ok()
                 and self.transform() is not None and self.velocity_path())
