@@ -30,10 +30,12 @@ class Grid:
                 or not math.isfinite(self.res) or self.res <= 0 or self.w <= 0
                 or self.h <= 0 or len(self.data) != self.w * self.h):
             raise ValueError('invalid costmap')
+        # 스냅샷의 원점 자세는 고정: 모든 후보/경로 셀 조회에서 회전값을 재사용한다.
+        self._cos, self._sin = math.cos(self.yaw), math.sin(self.yaw)
 
     def local(self, p):
         dx, dy = p[0]-self.origin[0], p[1]-self.origin[1]
-        c, s = math.cos(self.yaw), math.sin(self.yaw)
+        c, s = self._cos, self._sin
         return (c*dx+s*dy, -s*dx+c*dy)
 
     def cell(self, p):
@@ -43,6 +45,8 @@ class Grid:
     def cost(self, x, y):
         if not (0 <= x < self.w and 0 <= y < self.h):
             return -1
+        # OccupancyGrid는 행 우선 저장이며, 범위 밖/unknown은 통과시키지 않는다.
+        # Nav2 PyCostmap2D의 Costmap(uint8)과 비용 스케일/메시지 구조가 다르다.
         return self.data[y*self.w+x]
 
     def clear(self, cell, threshold):
@@ -55,13 +59,17 @@ class Grid:
             return False
         x, y = self.local(point)
         r = self.res
+        # 원에 닿는 모든 셀을 검사하되 반복 계산을 루프 밖으로 이동한다.
+        radius_sq = radius*radius
+        rows = range(math.floor((y-radius)/r), math.floor((y+radius)/r)+1)
         for i in range(math.floor((x-radius)/r), math.floor((x+radius)/r)+1):
-            for j in range(math.floor((y-radius)/r), math.floor((y+radius)/r)+1):
-                dx = max(i*r-x, 0., x-(i+1)*r)
+            dx = max(i*r-x, 0., x-(i+1)*r)
+            for j in rows:
                 dy = max(j*r-y, 0., y-(j+1)*r)
-                if dx*dx+dy*dy <= radius*radius and not self.clear((i,j), 100):
+                if dx*dx+dy*dy <= radius_sq and not self.clear((i,j), 100):
                     return False
-        return self.clear(self.cell(point), 99)
+        # 중심 셀은 기존과 동일하게 inscribed(99)도 허용하지 않는다.
+        return self.clear((math.floor(x/r), math.floor(y/r)), 99)
 
     def line_clear(self, a, b, threshold=100):
         """Grid traversal with corner supercover; inflation alone is not a wall."""
@@ -81,6 +89,7 @@ class Grid:
         while (x,y) != (tx,ty):
             # A coordinate already in the endpoint cell must not cross its far boundary.
             nx, ny = (vx if x != tx else math.inf), (vy if y != ty else math.inf)
+            # 격자 모서리를 지나면 양옆 셀도 확인해 대각선 틈 통과를 막는다.
             if abs(nx-ny) <= 1e-10:
                 if not self.clear((x+sx,y), threshold) or not self.clear((x,y+sy), threshold):
                     return False
@@ -99,6 +108,7 @@ def candidates(robot, car, radius, dummies, clearance):
     """Exactly 12 candidates; prefer smaller angular deviation, then dummy clearance."""
     if not (finite_xy(robot) and finite_xy(car)):
         return []
+    # RC카 중심 정지거리 원 위에서 로봇 방향부터 좌우로 후보를 만든다.
     base = math.atan2(robot[1]-car[1], robot[0]-car[0])
     result = []
     for deg in (0,30,60,90,120,150,180):
@@ -130,6 +140,7 @@ def segment_distance(point, a, b):
 def valid_path(grid, path, goal, car, dummies, clearance, footprint, end_tol, robot):
     if not path or not all(finite_xy(p) for p in path):
         return False
+    # Planner 성공만으로 주행을 승인하지 않는다. 시작/끝, 셀, RC카·더미 이격거리 재검증.
     end = path[-1]
     segments = list(zip(path,path[1:])) or [(path[0],path[0])]
     return (math.dist(path[0], robot) <= .3
@@ -146,6 +157,9 @@ def valid_path(grid, path, goal, car, dummies, clearance, footprint, end_tol, ro
 class PlannerProbe:
     """One independent in-flight action. Never overwrite Navigator's action state."""
     def __init__(self, node):
+        # Nav2 공식 ComputePathToPose 액션을 직접 비동기 호출한다.
+        # BasicNavigator.getPath()는 진행 중인 Navigator의 작업 상태를 바꾸고
+        # 응답을 기다리므로, V3에서는 독립 클라이언트로 취소·만료를 관리한다.
         self.client = ActionClient(node, ComputePathToPose, 'compute_path_to_pose')
         self.send = self.handle = self.result = None
         self.deadline = 0.
@@ -180,6 +194,7 @@ class PlannerProbe:
         """Return (done, path or None), draining a cancelled/late request before reuse."""
         if not self.busy:
             return False, None
+        # 제한 시간을 넘겼거나 목표가 바뀌면 늦은 결과를 폐기하고 액션 종료까지 기다린다.
         if time.monotonic() > self.deadline:
             self.discard = True
         try:
@@ -245,6 +260,7 @@ class WebcamApproach:
         except (ValueError, TypeError, OverflowError):
             self.snapshot = None
 
+    # ROS 원본 시각과 monotonic 수신 경과시간을 모두 검사한다.
     def grid(self, now):
         sample = self.snapshot
         if sample and -0.2 <= now-sample[1] <= self.max_age and time.monotonic()-sample[2] <= self.max_age:
@@ -265,6 +281,7 @@ class WebcamApproach:
                 and valid_goal(grid,goal,car,dummies,self.node.dummy_clearance_m,self.footprint))
 
     def select(self, now, robot, car, dummies):
+        """후보 선정→비동기 경로 계산→재검증을 분리하여 승인된 목표만 반환한다."""
         grid = self.grid(now)
         clearance = self.node.dummy_clearance_m
         delta = self.node.goal_update_min_m

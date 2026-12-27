@@ -42,6 +42,8 @@ OAK-D 결과는 follower 내부에서 계산합니다. Follower는 TurtleBot4Nav
 
 구체적인 통신, 구성, 파라미터와 알려진 한계는 [V3 실기 구조 및 인터페이스](docs/V3_RUNTIME.md) 참조.
 
+코드 리뷰 시에는 [V3 코드 설명 및 최적화](docs/V3_CODE_REVIEW.md)를 참고하세요.
+
 ## 3. 패키지 구조
 
 | 경로 | 역할 |

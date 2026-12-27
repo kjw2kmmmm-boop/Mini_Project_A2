@@ -37,6 +37,7 @@ class Nav2Release:
 
 
 def setup(context):
+    # 실기 실행 승인과 환경 사전 검사를 통과하기 전에는 노드를 생성하지 않는다.
     if LaunchConfiguration('authorize_motion').perform(context) != 'true':
         raise RuntimeError('After on-site checks, explicitly set authorize_motion:=true; no nodes started.')
     # This branch uses the original non-symlink workspace layout and source configs.
@@ -88,6 +89,9 @@ def setup(context):
             PythonLaunchDescriptionSource(str(Path(get_package_share_directory(package)) / 'launch' / filename)),
             launch_arguments=args.items())])
 
+    # 원본 TurtleBot4 localization/RViz launch를 그대로 재사용한다.
+    # 지도/AMCL 먼저, Follower가 undock 및 초기 pose 설정 후 Nav2를 지연 실행한다.
+    # vendor nav2.launch.py의 팀 전용 autostart 인자를 유지한다.
     localization = include('turtlebot4_navigation', 'localization.launch.py',
                            namespace='/robot2', map=str(map_path), use_sim_time='false')
     nav2 = include('turtlebot4_navigation', 'nav2.launch.py',
@@ -111,6 +115,7 @@ def setup(context):
             return [LogInfo(msg='V3 undock/initial pose confirmed: launching Nav2 with delayed managed startup'), nav2]
         return None
 
+    # 핵심 노드 종료 시 launch 전체를 종료한다. 자동 재시작이나 별도 속도 명령 없음.
     def follower_exit(event, _context):
         return [EmitEvent(event=Shutdown(reason=f'Follower exited ({event.returncode}); inspect robot state'))]
 

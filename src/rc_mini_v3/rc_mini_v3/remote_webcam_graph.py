@@ -9,6 +9,7 @@ DUMMY_TOPIC = '/rc_vision/dummy_point'
 
 
 def validate_endpoint(infos, topic, msg_type, durability):
+    # 동일 토픽의 중복 발행을 거부하고 ROS 메시지 종류·QoS 계약을 검증한다.
     if len(infos) != 1:
         raise RuntimeError(f'{topic}: expected exactly one remote publisher, found {len(infos)}')
     info = infos[0]
@@ -22,6 +23,7 @@ def validate_publishers(infos):
 
 
 def validate_start_publishers(infos):
+    # ROI 출발 신호는 늦게 구독하는 Follower도 받을 수 있도록 TRANSIENT_LOCAL.
     validate_endpoint(infos, START_TOPIC, START_TYPE, 'TRANSIENT_LOCAL')
 
 
