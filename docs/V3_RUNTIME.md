@@ -85,3 +85,15 @@ V3 원본은 관측 수신 시각 기반 freshness와 최신 TF를 사용한다.
 ## ryu 통합
 
 [변경 범위와 현장 재시험](RYU_INTEGRATION.md).
+
+## 웹캠 1차 접근 후보 검증
+
+- 웹캠 위치가 주도할 때만 적용한다. 출발/undock/AMCL 준비 조건, ROI 옵션, OAK-D 우선순위, 근거리 추종 및 기존 재탐색 알고리즘은 유지한다. 단, 첫 접근을 승인하기도 전에 관측을 잃으면 미검증 마지막 위치로 이동하지 않는다.
+- 현재 위치 방향 기준 0°, ±30°, ±60°, ±90°, ±120°, ±150°, 180°의 12개 후보. 실기 반경 0.9m 고정(확장 없음), 더미 이격 0.65m, 작은 각도 우선 및 같은 각도에서 더미 이격이 큰 후보 우선.
+- 상대 ROS 토픽 `global_costmap/costmap` (실기 `/robot2/global_costmap/costmap`, OccupancyGrid, Reliable/Transient Local, 기존 1Hz full costmap)을 사용한다. 2.5초 이내 stamp 및 수신 시각이 필요하다. unknown/지도 밖/점유 셀은 거부한다.
+- 후보 중심은 비용 99 이상 금지, 반경 0.21m의 보수적 원형 footprint(기존 0.189m + 여유)와 겹치는 lethal(100)/unknown 셀을 거부한다. 후보→RC카 직선은 grid supercover로 lethal/unknown 차단을 확인한다. inflation만으로 시야를 차단하지 않는다.
+- 별도 ComputePathToPose ActionClient(`compute_path_to_pose`, GridBased, 현재 로봇 자세 사용)로 순서대로 경로를 검증한다. Navigator의 이동/회전 액션 상태를 공유하지 않는다. 2초 초과 응답은 폐기/취소하며 이전 요청 종료 전 중복 발행하지 않는다. 응답이 계속 유실되면 웹캠 접근은 중단 상태로 유지된다.
+- 경로 성공, map frame, 유한 좌표, 시작점 0.3m 이내, 종점 후보점 0.10m 이내(NavFn 허용 오차 0.5m로 인한 먼 대체 종점 거부), 종점 footprint/LOS, 경로상 unknown/99 이상 셀, RC카 및 더미 중심에 대한 최소 이격을 검사한다. 낮은 RC카가 LiDAR에 잡히지 않을 수 있어 RC카 반경 0.20m, 더미 반경 0.15m 가정과 footprint 합을 경로 이격에 사용한다. 최초 통과 후보를 선택(전체 후보 중 최단 경로 보장 아님).
+- 승인된 목표는 기존 0.3m 갱신 기준을 RC카 관측 위치 변화에 적용하여 유지한다. 더 크게 이동하거나 목표 footprint/LOS/더미 조건이 변경되면 이전 목표 취소 후 새 후보 검사, 최소 목표 갱신 주기 0.5초 유지. 계획 중 대상 이동이 기준을 넘으면 이전 결과를 버린다. 0.9m는 후보 생성 시점의 반경이며 관측/제어 지연과 기존 갱신 기준으로 실제 정지 거리가 정확히 0.9m인 것은 아니다.
+- 모든 후보 실패/Costmap 유실/경로 실패 시 새 NavigateToPose를 보내지 않고 재평가한다. Nav2는 실제 NavigateToPose 주행 중 자체적으로 경로를 다시 계획한다. 이 사전 검사는 안전 인증 또는 실제 경로의 고정/보장을 의미하지 않는다.
+- 오프라인 테스트 `python3 -m unittest discover -s tests`. ROS Jazzy 빌드 및 실기/시뮬 검증은 별도 필요. 현장에서는 RViz global costmap 및 첫 목표, planner 응답과 실제 정지 거리/더미 잔류를 확인한다.

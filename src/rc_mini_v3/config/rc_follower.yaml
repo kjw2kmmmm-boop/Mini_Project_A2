@@ -42,6 +42,12 @@
     detect_period_sec: 0.1             # OAK-D YOLO 주기 (s) — 0.5 → 0.1 로 단축해 탐지 지연·빠진 방향 포착 개선
     lost_timeout_sec: 1.2              # 이 시간 넘게 위치가 없으면 놓친 것. 웹캠·OAK-D 둘 다 놓치면 2차 찾기 (s)
 
+    # 웹캠 1차 접근 안전 검증: Nav2 global_costmap + ComputePathToPose
+    first_approach_footprint_radius_m: 0.21  # 기존 반경 0.189m + 패딩/여유
+    first_approach_costmap_max_age_sec: 2.5   # global costmap 1Hz
+    first_approach_planner_timeout_sec: 2.0
+    first_approach_path_endpoint_tol_m: 0.10  # NavFn tolerance 0.5m의 대체 종점 거부
+
     # 2차 찾기: 마지막으로 본 곳 앞까지 간 뒤 제자리 회전 (TurtleBot4Navigator.spin = Nav2 Spin)
     search_spin_rad: 6.28              # 한 바퀴 (rad)
     search_time_sec: 35.0              # 회전 제한 시간 (s). nav2.yaml 회전 최대 0.25 rad/s 라 한 바퀴 약 26 s

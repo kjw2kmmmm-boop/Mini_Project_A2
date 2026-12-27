@@ -48,6 +48,7 @@ from rc_mini_v3.helpers import (approach_pose, approach_step, best_box, box_dept
                                 pixel_to_camera, search_spin_rad, search_step)
 
 from rc_mini_v3.auto_readiness import AutoReadiness, fresh, stamp_sec
+from rc_mini_v3.first_approach import WebcamApproach
 from std_srvs.srv import Trigger
 
 WINDOW = 'RC Follower (OAK-D)'
@@ -129,6 +130,8 @@ class RcFollower(Node):
         self.goal_finished = False
         self.last_send_sec = -math.inf
         self.search_state = None  # 2차 탐색 단계 (helpers.search_step). None = 탐색 중 아님
+        self.webcam_approach = WebcamApproach(self, param)
+        self.approach_established = False
 
         if self.require_start_event:
             event_qos = QoSProfile(depth=10, reliability=ReliabilityPolicy.RELIABLE,
@@ -435,6 +438,11 @@ class RcFollower(Node):
             if self.navigator.getResult() == TaskResult.FAILED:
                 self.last_goal = None
         car = self.car_xy(now_sec)
+        using_oakd = self.oakd is not None and now_sec - self.oakd[1] <= self.lost_timeout_sec
+        if using_oakd or car is None:
+            self.webcam_approach.reset()
+        if using_oakd:
+            self.approach_established = True
         # spin 탐색 중에는 OAK-D 가 새로 잡거나(spin 시작 이후), 웹캠 좌표가 2m 밖일 때만 회전을 중단한다.
         # 이유: 가까운 거리에서 웹캠 좌표가 간헐적으로 들어와 spin 을 취소하고 반대쪽으로 틀어버리는 도리도리 방지.
         if self.search_state == 'spinning' and not self.navigator.isTaskComplete():
@@ -455,6 +463,12 @@ class RcFollower(Node):
                 self.face_oakd_pixel(now_sec)
                 self.get_logger().info('OAK-D 화면에 RC카가 보여 탐색 회전을 멈추고 주시합니다', throttle_duration_sec=2.0)
                 return
+            # Do not bypass a never-validated initial approach via last-seen search.
+            if not self.approach_established:
+                if not self.navigator.isTaskComplete():
+                    self.navigator.cancelTask()
+                self.last_goal = None
+                return
             self.search()
             return
         if self.search_state is not None:
@@ -464,11 +478,47 @@ class RcFollower(Node):
             self.search_state, self.last_goal, self.last_send_sec = None, None, -math.inf
         pose = self.robot_pose()
         if pose is None:
+            if not using_oakd:
+                self.webcam_approach.reset()
+                self.cancel_goal('Webcam approach: robot pose unavailable')
             return
         robot, robot_yaw = pose[:2], pose[2]
         dummies = self.active_dummies(now_sec)
         holding, goal = approach_step(robot, car, self.holding, self.stop_distance_m, self.resume_margin_m,
                                       obstacles=dummies, obstacle_clearance_m=self.dummy_clearance_m)
+        if holding:
+            self.webcam_approach.reset()
+            self.approach_established = True
+        elif not using_oakd:
+            # Only webcam-driven approach changes. Keep a valid approved goal until
+            # the target moves beyond the existing threshold or geometry changes.
+            gate = self.webcam_approach
+            if gate.retain(now_sec, self.last_goal, car, dummies, self.goal_update_min_m):
+                goal = self.last_goal
+            else:
+                if self.last_goal is not None:
+                    if not self.navigator.isTaskComplete():
+                        self.navigator.cancelTask()
+                    self.last_goal = None
+                    gate.reset()
+                if self.align_busy:
+                    if not self.navigator.isTaskComplete():
+                        self.navigator.cancelTask()
+                    self.align_busy = False
+                # Wait for any old search/navigation/align action to stop before
+                # using the same planner server for an independent probe.
+                if not self.navigator.isTaskComplete():
+                    self.navigator.cancelTask()
+                    return
+                # Nav2 compute-path is asynchronous; no goal sent until it succeeds.
+                if now_sec - self.last_send_sec < self.goal_update_period_sec:
+                    return
+                goal = gate.select(now_sec, robot, car, dummies)
+                if goal is None:
+                    self.get_logger().info(f'Webcam approach: {gate.reason}',
+                                           throttle_duration_sec=2.0)
+                    return
+                self.get_logger().info(f'Webcam approach validated: ({goal[0]:.2f}, {goal[1]:.2f})')
         if not holding and goal is None:
             if not self.navigator.isTaskComplete():
                 self.navigator.cancelTask()
@@ -490,8 +540,14 @@ class RcFollower(Node):
             if self.align_busy and not self.navigator.isTaskComplete():
                 self.navigator.cancelTask()
             self.align_busy = False
-            self.navigator.goToPose(self.navigator.getPoseStamped(goal[:2], math.degrees(goal[2])))
+            accepted = self.navigator.goToPose(self.navigator.getPoseStamped(goal[:2], math.degrees(goal[2])))
+            if not using_oakd and accepted is False:
+                self.webcam_approach.reset()
+                self.last_goal, self.last_send_sec = None, now_sec
+                self.get_logger().warn('Webcam approach: NavigateToPose rejected; retrying')
+                return
             self.last_goal, self.last_send_sec, self.goal_finished = goal, now_sec, False
+            self.approach_established = True
         elif (holding or self.goal_finished) and self.navigator.isTaskComplete():
             if self.last_oakd_px is not None and now_sec - self.last_oakd_px[2] <= self.lost_timeout_sec:
                 self.face_oakd_pixel(now_sec)
@@ -603,6 +659,7 @@ def main(args=None):
     finally:
         node.following = False
         node.get_logger().info('종료: Nav2 목표 취소')
+        node.webcam_approach.reset()
         node.navigator.cancelTask()
         cv2.destroyAllWindows()
         executor.shutdown()
