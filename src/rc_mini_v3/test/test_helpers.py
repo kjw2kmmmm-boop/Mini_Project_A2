@@ -47,6 +47,8 @@ def test_pixel_to_camera():
 def test_approach_pose_stops_in_front_and_faces_car():
     assert approach_pose((0.0, 0.0), (2.0, 0.0), 0.7) == pytest.approx((1.3, 0.0, 0.0))
     assert approach_pose((0.0, 0.0), (0.0, 3.0), 1.0) == pytest.approx((0.0, 2.0, math.pi / 2))
+    assert approach_pose((0.0, 0.0), (0.0, 3.0), 0.0)[2] == pytest.approx(math.pi / 2)
+    assert approach_pose((1.0, 1.0), (0.0, 0.0), 0.0)[2] == pytest.approx(-3 * math.pi / 4)
 
 
 def test_approach_step_stops_near_and_resumes_with_margin():

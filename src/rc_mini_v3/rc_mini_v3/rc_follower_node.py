@@ -26,7 +26,6 @@ import time
 import cv2
 from cv_bridge import CvBridge
 from geometry_msgs.msg import PointStamped
-from message_filters import ApproximateTimeSynchronizer, Subscriber
 import numpy as np
 import rclpy
 from rclpy.executors import SingleThreadedExecutor
@@ -93,31 +92,35 @@ class RcFollower(Node):
         self.tf_buffer = Buffer()
         self.tf_listener = TransformListener(self.tf_buffer, self)
         self.k = None          # 카메라 내부값 3x3
-        self.frame = None      # (rgb, depth_m, depth frame_id, 받은 시각 s)
+        self.info_w = None     # CameraInfo 원본 가로폭 (compressed 해상도 보정용)
+        self.latest_rgb = None    # (rgb, 받은 시각 s)
+        self.latest_depth = None  # (depth_m, depth frame_id, 받은 시각 s)
+        self.last_overlay = None  # (box, label, 갱신 시각 s)
         self.webcam = None     # ((x, y), 받은 시각 s)  웹캠이 본 RC카
         self.oakd = None       # ((x, y), 받은 시각 s)  OAK-D가 본 RC카
         self.dummies = []      # [(x, y, 받은 시각 s)]  웹캠이 본 더미 장애물
         self.last_oakd_px = None  # (박스 중심 x, 이미지 가로폭, 받은 시각 s)
-        self.view = None       # 화면에 띄울 영상
         self.holding = False   # RC카 가까이에서 멈춰 기다리는 중
         self.last_goal = None  # 마지막으로 보낸 목표 (x, y, yaw). None = 진행 중인 목표 없음
         self.goal_finished = False
         self.last_send_sec = -math.inf
+        self.align_busy = False          # 미세 중앙 정렬 spin 진행 중 여부
+        self.align_done_sec = -math.inf  # 마지막 정렬 spin 이 완전히 끝난 시각
         self.search_state = None  # 2차 탐색 단계 (helpers.search_step). None = 탐색 중 아님
+        self.spin_start_sec = -math.inf  # spin 시작 시각 (도리도리 방지용)
 
         self.create_subscription(TargetMap, param('webcam_topic', '/rc_car/global_goal'), self.on_target, 10)
         self.create_subscription(PointStamped, param('dummy_topic', '/rc_vision/dummy_point'), self.on_dummy, 20)
         self.create_subscription(CameraInfo, param('camera_info_topic', 'oakd/rgb/camera_info'),
                                  self.on_info, qos_profile_sensor_data)
         # 실제 로봇은 raw 가 Wi-Fi 로 밀려서(12-23) compressed, 가상(Gazebo 다리)은 compressed 가 없어서 raw
+        # RGB 와 Depth 를 따로 구독해 Depth(raw) 지연/누락이 RGB 화면을 멈추게 하지 않도록 한다
         self.rgb_compressed = param('rgb_compressed', True)
-        rgb_sub = Subscriber(self, CompressedImage if self.rgb_compressed else Image,
-                             param('rgb_topic', 'oakd/rgb/image_raw/compressed'),
-                             qos_profile=qos_profile_sensor_data)
-        depth_sub = Subscriber(self, Image, param('depth_topic', 'oakd/stereo/image_raw'),
-                               qos_profile=qos_profile_sensor_data)
-        self.sync = ApproximateTimeSynchronizer([rgb_sub, depth_sub], queue_size=10, slop=0.1)
-        self.sync.registerCallback(self.on_rgbd)
+        self.create_subscription(CompressedImage if self.rgb_compressed else Image,
+                                 param('rgb_topic', 'oakd/rgb/image_raw/compressed'),
+                                 self.on_rgb, qos_profile_sensor_data)
+        self.create_subscription(Image, param('depth_topic', 'oakd/stereo/image_raw'),
+                                 self.on_depth, qos_profile_sensor_data)
 
     def _param(self, name, default):
         """파라미터를 선언하고 값을 돌려준다."""
@@ -162,18 +165,22 @@ class RcFollower(Node):
         if self.k is None:
             self.get_logger().info(f'OAK-D 내부값 받음 ({msg.width}x{msg.height})')
         self.k = np.array(msg.k).reshape(3, 3)
+        self.info_w = msg.width
 
-    def on_rgbd(self, rgb_msg, depth_msg):
+    def on_rgb(self, rgb_msg):
         if self.rgb_compressed:
             rgb = cv2.imdecode(np.frombuffer(rgb_msg.data, np.uint8), cv2.IMREAD_COLOR)
         else:
             rgb = self.bridge.imgmsg_to_cv2(rgb_msg, desired_encoding='bgr8')
         if rgb is None:
             return
+        self.latest_rgb = (rgb, self.now_sec())
+
+    def on_depth(self, depth_msg):
         depth = self.bridge.imgmsg_to_cv2(depth_msg, desired_encoding='passthrough').astype(np.float32)
         if depth_msg.encoding == '16UC1':  # 실제 로봇은 mm, 시뮬(32FC1)은 이미 m
             depth /= 1000.0
-        self.frame = (rgb, depth, depth_msg.header.frame_id, self.now_sec())
+        self.latest_depth = (depth, depth_msg.header.frame_id, self.now_sec())
 
     # ---------- 전체 순서 ----------
     def run(self):
@@ -200,39 +207,55 @@ class RcFollower(Node):
         last_detect_sec = -math.inf
         while rclpy.ok():
             now_sec = self.now_sec()
-            if now_sec - last_detect_sec >= self.detect_period_sec:
+            # 회전 탐색 중에는 RC카가 화면에 들어오자마자 잡도록 YOLO 주기를 줄인다
+            detect_period = min(self.detect_period_sec, 0.15) if self.search_state == 'spinning' else self.detect_period_sec
+            if now_sec - last_detect_sec >= detect_period:
                 last_detect_sec = now_sec
                 self.detect_oakd(now_sec)
             self.approach(now_sec)
-            if self.show_window and self.view is not None:
-                cv2.imshow(WINDOW, self.view)
+            if self.show_window and self.latest_rgb is not None:
+                view = self.latest_rgb[0].copy()
+                overlay = self.last_overlay
+                if overlay is not None and now_sec - overlay[2] <= self.detect_period_sec * 2.0:
+                    box, label, _ = overlay
+                    cv2.rectangle(view, box[:2], box[2:4], (0, 0, 255), 2)
+                    if label:
+                        cv2.putText(view, label, (box[0], box[1] - 5),
+                                    cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 0, 255), 2)
+                cv2.imshow(WINDOW, view)
                 cv2.waitKey(1)
-            time.sleep(0.05)
+            time.sleep(0.03)
 
     # ---------- OAK-D 로 RC카 찾기 ----------
     def detect_oakd(self, now_sec):
-        """최근 RGB-D 한 쌍에서 RC카를 찾아 map 좌표를 self.oakd 에 넣는다."""
-        if self.frame is None or self.k is None or now_sec - self.frame[3] > self.lost_timeout_sec:
+        """최근 RGB-D 에서 RC카를 찾아 map 좌표를 self.oakd 에 넣는다."""
+        rgb_entry = self.latest_rgb
+        if rgb_entry is None or self.k is None or now_sec - rgb_entry[1] > self.lost_timeout_sec:
             return
-        rgb, depth_m, frame_id, received_sec = self.frame
-        self.view = rgb.copy()
+        rgb, received_sec = rgb_entry
         box = best_box(self.model.track(rgb, persist=True, tracker='bytetrack.yaml', verbose=False)[0], self.target_class, self.confidence_min)
         if box is None:
+            self.last_overlay = None
             return
         self.last_oakd_px = ((box[0] + box[2]) / 2.0, rgb.shape[1], received_sec)
-        cv2.rectangle(self.view, box[:2], box[2:4], (0, 0, 255), 2)
+        depth_entry = self.latest_depth
+        if depth_entry is None or now_sec - depth_entry[2] > self.lost_timeout_sec:
+            self.last_overlay = (box, 'no depth', now_sec)
+            return
+        depth_m, frame_id, _ = depth_entry
         # depth 영상 크기가 RGB 와 다르면 박스를 depth 크기에 맞춘다
         scale_u, scale_v = depth_m.shape[1] / rgb.shape[1], depth_m.shape[0] / rgb.shape[0]
         depth_box = (box[0] * scale_u, box[1] * scale_v, box[2] * scale_u, box[3] * scale_v)
         z = box_depth_m(depth_m, depth_box, self.roi_fraction, self.depth_min_m, self.depth_max_m)
         if z is None:
-            cv2.putText(self.view, 'no depth', (box[0], box[1] - 5), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 255), 2)
+            self.last_overlay = (box, 'no depth', now_sec)
             return
         z = self.depth_scale * z + self.depth_offset_m  # 12-23 줄자 측정으로 구한 보정식
         # [12-24 추가] 2 m 보다 멀면 이번 OAK-D 위치를 저장하지 않고 끝낸다.
         # 이유: 위 보정식은 0.75~2.0 m 에서만 측정했다. 12-24 주행에서 웹캠 기준 3.7 m 를 1.6 m 로 계산하는 등
         #       먼 거리가 크게 틀려서 Nav2 목표가 계속 바뀌었다.
         if z > self.oakd_max_range_m:
+            self.last_overlay = (box, f'{box[4]:.2f} z={z:.2f}m (>max)', now_sec)
             return
 
         point = PointStamped()
@@ -244,10 +267,10 @@ class RcFollower(Node):
             map_point = self.tf_buffer.transform(point, self.map_frame).point
         except TransformException as error:
             self.get_logger().warn(f'카메라 → {self.map_frame} TF 실패: {error}', throttle_duration_sec=2.0)
+            self.last_overlay = (box, f'{box[4]:.2f} z={z:.2f}m (no TF)', now_sec)
             return
         self.oakd = ((map_point.x, map_point.y), received_sec)
-        cv2.putText(self.view, f'{box[4]:.2f} z={z:.2f}m map=({map_point.x:.2f}, {map_point.y:.2f})',
-                    (box[0], box[1] - 5), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 0, 255), 2)
+        self.last_overlay = (box, f'{box[4]:.2f} z={z:.2f}m map=({map_point.x:.2f}, {map_point.y:.2f})', now_sec)
 
     # ---------- 접근 ----------
     def car_xy(self, now_sec):
@@ -279,6 +302,9 @@ class RcFollower(Node):
 
     def approach(self, now_sec):
         """RC카 앞 목표를 보내거나 갱신하고, 가까우면 멈춘다."""
+        if self.align_busy and self.navigator.isTaskComplete():
+            self.align_busy = False
+            self.align_done_sec = now_sec
         if self.last_goal is not None and not self.goal_finished and self.navigator.isTaskComplete():
             self.goal_finished = True
             self.get_logger().info(f'Nav2 목표 끝: {self.navigator.getResult()}')
@@ -287,37 +313,89 @@ class RcFollower(Node):
             if self.navigator.getResult() == TaskResult.FAILED:
                 self.last_goal = None
         car = self.car_xy(now_sec)
+        # spin 탐색 중에는 OAK-D 가 새로 잡거나(spin 시작 이후), 웹캠 좌표가 2m 밖일 때만 회전을 중단한다.
+        # 이유: 가까운 거리에서 웹캠 좌표가 간헐적으로 들어와 spin 을 취소하고 반대쪽으로 틀어버리는 도리도리 방지.
+        if self.search_state == 'spinning' and not self.navigator.isTaskComplete():
+            oakd_found = self.last_oakd_px is not None and self.last_oakd_px[2] > self.spin_start_sec
+            if not oakd_found:
+                pose_now = self.robot_pose()
+                far_webcam = (car is not None and pose_now is not None
+                              and math.dist(pose_now[:2], car) > self.oakd_max_range_m)
+                if not far_webcam:
+                    return
         if car is None:
+            # OAK-D 화면에 RC카가 잡혀 있으면(2 m 밖이거나 depth 순간 실패) 360° 탐색 회전을 중단하고 RC카를 중앙에 맞춘다
+            if self.last_oakd_px is not None and now_sec - self.last_oakd_px[2] <= self.lost_timeout_sec:
+                if self.search_state == 'spinning' and not self.navigator.isTaskComplete():
+                    self.navigator.cancelTask()
+                    self.last_send_sec = -math.inf
+                self.search_state = None
+                self.face_oakd_pixel(now_sec)
+                self.get_logger().info('OAK-D 화면에 RC카가 보여 탐색 회전을 멈추고 주시합니다', throttle_duration_sec=2.0)
+                return
             self.search()
             return
         if self.search_state is not None:
             if self.search_state == 'spinning' and not self.navigator.isTaskComplete():
-                self.navigator.cancelTask()  # 회전을 멈춰야 Nav2 이동 목표를 보낼 수 있다
-            self.get_logger().info('RC카를 다시 찾았습니다 → 따라갑니다')
-            self.search_state, self.last_goal = None, None
-        robot = self.robot_xy()
-        if robot is None:
+                self.navigator.cancelTask()  # 회전을 멈춰야 Nav2 이동/회전 목표를 보낼 수 있다
+            self.get_logger().info('RC카를 다시 찾았습니다 → 주시 및 따라갑니다')
+            self.search_state, self.last_goal, self.last_send_sec = None, None, -math.inf
+        pose = self.robot_pose()
+        if pose is None:
             return
+        robot, robot_yaw = pose[:2], pose[2]
         dummies = self.active_dummies(now_sec)
         holding, goal = approach_step(robot, car, self.holding, self.stop_distance_m, self.resume_margin_m,
                                       obstacles=dummies, obstacle_clearance_m=self.dummy_clearance_m)
         if holding and not self.holding:
             self.cancel_goal(f'RC카와 {self.stop_distance_m} m 안이라 멈춥니다')
         elif self.holding and not holding:
+            if not self.navigator.isTaskComplete():
+                self.navigator.cancelTask()
             self.get_logger().info('RC카가 멀어져 다시 따라갑니다')
         self.holding = holding
-        # [12-24 추가] 멈춰 기다리는 동안 RC카가 옆으로 벗어나면, 제자리에서 RC카 쪽으로 방향만 돌린다.
-        # (목표 위치 = 지금 로봇 위치, 방향 = RC카 쪽. 지난번에 바라본 방향에서 0.15 rad(약 9°) 넘게 바뀌었을 때만.
-        #  Nav2 가 방향을 약 14° 덜 돌고 멈출 수 있어서, 합쳐도 화면을 벗어나지 않게 작게 잡았다)
-        # 이유: 전에는 가까우면 그냥 멈춰서, RC카가 화면(좌우 약 32°) 밖으로 벗어나 2초 뒤 또 놓쳤다 (12-24 주행)
-        yaw = approach_pose(robot, car, 0.0)[2]
-        if holding and (self.last_goal is None or abs(math.remainder(yaw - self.last_goal[2], math.tau)) > 0.15):
-            self.navigator.goToPose(self.navigator.getPoseStamped(robot, math.degrees(yaw)))
-            self.last_goal, self.last_send_sec, self.goal_finished = (*robot, yaw), now_sec, False
-        if (goal is not None and goal_changed(goal, self.last_goal, self.goal_update_min_m)
-                and now_sec - self.last_send_sec >= self.goal_update_period_sec):
+        # 멈춰 있거나(holding) 목표에 방금 도착해 정지한 상태(goal_finished)에서는
+        # 인식한 RC카를 카메라 중앙에 두도록 제자리 회전(spin)으로 정밀 정렬한다.
+        need_move = (goal is not None and goal_changed(goal, self.last_goal, self.goal_update_min_m)
+                     and now_sec - self.last_send_sec >= self.goal_update_period_sec)
+        if need_move:
+            self.align_busy = False
             self.navigator.goToPose(self.navigator.getPoseStamped(goal[:2], math.degrees(goal[2])))
             self.last_goal, self.last_send_sec, self.goal_finished = goal, now_sec, False
+        elif (holding or self.goal_finished) and self.navigator.isTaskComplete():
+            if self.last_oakd_px is not None and now_sec - self.last_oakd_px[2] <= self.lost_timeout_sec:
+                self.face_oakd_pixel(now_sec)
+            elif now_sec - self.align_done_sec >= 0.8 and now_sec - self.last_send_sec >= 1.0:
+                yaw = math.atan2(car[1] - robot[1], car[0] - robot[0])
+                angle_err = math.remainder(yaw - robot_yaw, math.tau)
+                if abs(angle_err) > 0.14:
+                    self.navigator.spin(spin_dist=float(angle_err * 0.7), time_allowance=8)
+                    self.align_busy = True
+                    self.last_send_sec = now_sec
+
+    def face_oakd_pixel(self, now_sec):
+        """OAK-D 화면에서 인식한 RC카가 카메라 중앙에 오도록 제자리 회전(spin)으로 맞춘다."""
+        if self.last_oakd_px is None or self.k is None or not self.navigator.isTaskComplete():
+            return
+        px_x, img_w, px_sec = self.last_oakd_px
+        # 이전 회전이 완전히 끝나고 정지한 뒤(0.8초 이후) 새로 찍힌 프레임만 사용한다
+        if px_sec <= self.align_done_sec + 0.8 or now_sec - self.last_send_sec < 1.2:
+            return
+        scale = (img_w / self.info_w) if self.info_w else 1.0
+        fx = float(self.k[0][0]) * scale
+        cx = float(self.k[0][2]) * scale if self.info_w else img_w / 2.0
+        if fx <= 0.0:
+            return
+        # 이미지 왼쪽(px_x < cx)이면 반시계(+), 오른쪽이면 시계(-)
+        angle_err = -math.atan2(px_x - cx, fx)
+        if abs(angle_err) <= 0.20:  # 약 ±11.5°(화면 중앙 영역) 이내면 정렬 완료로 완전 정지
+            return
+        # 실측 로그상 Nav2 Spin 은 Wi-Fi odom 지연+관성으로 명령 각도의 약 2배를 회전하므로
+        # 보정 게인을 0.35 로 낮추고 1회 최대 0.15 rad 로 제한해 오버슈트(도리도리)를 방지한다
+        spin_dist = max(-0.15, min(0.15, float(angle_err * 0.35)))
+        self.navigator.spin(spin_dist=spin_dist, time_allowance=5)
+        self.align_busy = True
+        self.last_send_sec = now_sec
 
     def search(self):
         """2차: 웹캠·OAK-D 모두에서 사라지면 마지막으로 본 곳 앞까지 가고, 제자리에서 한 바퀴 돌며 찾는다."""
@@ -339,12 +417,15 @@ class RcFollower(Node):
                                  obstacle_clearance_m=self.dummy_clearance_m)
             self.navigator.goToPose(self.navigator.getPoseStamped(goal[:2], math.degrees(goal[2])))
         elif action == 'spin':
+            now_sec = self.now_sec()
+            # 최근 OAK-D 픽셀 기록이 있으면 웹캠 타임스탬프와 무관하게 OAK-D 에서 빠진 방향을 1순위로 사용한다
             use_px = (self.last_oakd_px is not None
-                      and (self.webcam is None or self.last_oakd_px[2] >= self.webcam[1]))
+                      and now_sec - self.last_oakd_px[2] <= self.lost_timeout_sec + 1.5)
             px_x, img_w = self.last_oakd_px[:2] if use_px else (None, None)
             spin_rad = search_spin_rad(pose, last_xy, self.search_spin_rad, px_x, img_w)
             direction = '왼쪽' if spin_rad >= 0 else '오른쪽'
             self.get_logger().info(f'제자리에서 {direction}으로 {math.degrees(abs(spin_rad)):.0f}° 돌며 OAK-D 로 찾습니다')
+            self.spin_start_sec = now_sec
             self.navigator.spin(spin_dist=spin_rad, time_allowance=int(self.search_time_sec))
         elif self.search_state == 'waiting':
             self.get_logger().warn('한 바퀴 돌아도 못 찾아 멈춥니다. 웹캠에서 RC카 위치를 기다립니다',

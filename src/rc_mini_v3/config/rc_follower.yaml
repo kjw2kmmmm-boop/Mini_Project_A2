@@ -36,13 +36,13 @@
     dummy_ttl_sec: 3.0                 # 더미 좌표 유지 시간 (s)
     dummy_clearance_m: 0.65            # 목표점이 더미 중심에서 최소 이만큼 떨어지게 우회 (m)
     goal_update_min_m: 0.3             # 목표점이 이만큼 바뀌어야 새 목표를 보낸다 (m)
-    goal_update_period_sec: 1.0        # 목표 갱신 최소 간격 (s)
-    detect_period_sec: 0.5             # OAK-D YOLO 주기 (s). 강사 3_2_d 와 같음
-    lost_timeout_sec: 2.0              # 이 시간 넘게 위치가 없으면 놓친 것. 웹캠·OAK-D 둘 다 놓치면 2차 찾기 (s)
+    goal_update_period_sec: 0.5        # 목표 갱신 최소 간격 (s)
+    detect_period_sec: 0.1             # OAK-D YOLO 주기 (s) — 0.5 → 0.1 로 단축해 탐지 지연·빠진 방향 포착 개선
+    lost_timeout_sec: 1.2              # 이 시간 넘게 위치가 없으면 놓친 것. 웹캠·OAK-D 둘 다 놓치면 2차 찾기 (s)
 
     # 2차 찾기: 마지막으로 본 곳 앞까지 간 뒤 제자리 회전 (TurtleBot4Navigator.spin = Nav2 Spin)
     search_spin_rad: 6.28              # 한 바퀴 (rad)
-    search_time_sec: 20.0              # 회전 제한 시간 (s). TB4 nav2.yaml 회전 최대 1.0 rad/s 라 한 바퀴 약 7 s
+    search_time_sec: 35.0              # 회전 제한 시간 (s). nav2.yaml 회전 최대 0.25 rad/s 라 한 바퀴 약 26 s
 
     # depth
     roi_fraction: 0.3                  # 박스 가운데 30 % 영역의 중앙값

@@ -61,7 +61,10 @@ def approach_pose(robot_xy, car_xy, stop_distance_m, obstacles=None, obstacle_cl
     def _candidate(angle_from_car):
         gx = car_xy[0] + stop_distance_m * math.cos(angle_from_car)
         gy = car_xy[1] + stop_distance_m * math.sin(angle_from_car)
-        yaw = math.atan2(car_xy[1] - gy, car_xy[0] - gx)
+        if stop_distance_m <= 0.0:
+            yaw = math.atan2(car_xy[1] - robot_xy[1], car_xy[0] - robot_xy[0])
+        else:
+            yaw = math.atan2(car_xy[1] - gy, car_xy[0] - gx)
         return gx, gy, yaw
 
     if not obstacles:
