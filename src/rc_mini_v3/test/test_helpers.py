@@ -86,3 +86,14 @@ def test_search_spin_rad_chooses_left_or_right():
     assert search_spin_rad((0.0, 0.0, 0.0), (1.0, -1.0), 6.28) == pytest.approx(-6.28)
     assert search_spin_rad((0.0, 0.0, 0.0), (1.0, -1.0), 6.28, last_pixel_x=100, image_width=640) == pytest.approx(6.28)
     assert search_spin_rad((0.0, 0.0, 0.0), (1.0, 1.0), 6.28, last_pixel_x=500, image_width=640) == pytest.approx(-6.28)
+
+
+def test_approach_pose_shifts_around_blocking_dummy():
+    # 로봇 (0, 0), RC카 (2.0, 0), 더미가 정면 0.9m 지점 (1.1, 0.05)에 있을 때
+    gx, gy, yaw = approach_pose((0.0, 0.0), (2.0, 0.0), 0.9, obstacles=[(1.1, 0.05)], obstacle_clearance_m=0.65)
+    assert math.dist((gx, gy), (2.0, 0.0)) == pytest.approx(0.9)
+    assert math.dist((gx, gy), (1.1, 0.05)) >= 0.65
+    # 더미가 위(+y) 쪽에 살짝 치우쳐 있으므로 아래(-y) 쪽으로 우회해야 함
+    assert gy < 0.0
+    # 목표점에서 RC카를 바라보는 방향이어야 함
+    assert yaw == pytest.approx(math.atan2(0.0 - gy, 2.0 - gx))

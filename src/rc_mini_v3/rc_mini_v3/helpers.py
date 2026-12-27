@@ -50,17 +50,41 @@ def pixel_to_camera(u, v, z, k):
     return (u - cx) * z / fx, (v - cy) * z / fy, z
 
 
-def approach_pose(robot_xy, car_xy, stop_distance_m):
-    """RC카에서 stop_distance_m 떨어진 로봇 쪽 점과, 그 점에서 RC카를 보는 방향 → (x, y, yaw_rad).
+def approach_pose(robot_xy, car_xy, stop_distance_m, obstacles=None, obstacle_clearance_m=0.65):
+    """RC카에서 stop_distance_m 떨어진 목표점과, 그 점에서 RC카를 보는 방향 → (x, y, yaw_rad).
 
     라이다가 낮은 RC카를 못 봐서 RC카 자리를 그대로 목표로 주면 Nav2가 RC카에 부딪힐 수 있다. 그래서 앞에 세운다.
+    obstacles(더미 좌표 목록)가 정면 목표점을 가로막으면 RC카 기준 좌/우로 각도를 틀어 가장 가까운 빈 점을 고른다.
     """
-    yaw = math.atan2(car_xy[1] - robot_xy[1], car_xy[0] - robot_xy[0])
-    return (car_xy[0] - stop_distance_m * math.cos(yaw),
-            car_xy[1] - stop_distance_m * math.sin(yaw), yaw)
+    base = math.atan2(robot_xy[1] - car_xy[1], robot_xy[0] - car_xy[0])
+
+    def _candidate(angle_from_car):
+        gx = car_xy[0] + stop_distance_m * math.cos(angle_from_car)
+        gy = car_xy[1] + stop_distance_m * math.sin(angle_from_car)
+        yaw = math.atan2(car_xy[1] - gy, car_xy[0] - gx)
+        return gx, gy, yaw
+
+    if not obstacles:
+        return _candidate(base)
+
+    best_fallback = None
+    for deg in (0, 30, 60, 90, 120, 150, 180):
+        offsets = (0,) if deg in (0, 180) else (deg, -deg)
+        clear = []
+        for off in offsets:
+            cand = _candidate(base + math.radians(off))
+            clearance = min(math.dist(cand[:2], obs) for obs in obstacles)
+            if best_fallback is None or clearance > best_fallback[0]:
+                best_fallback = (clearance, cand)
+            if clearance >= obstacle_clearance_m:
+                clear.append((clearance, cand))
+        if clear:
+            return max(clear, key=lambda item: item[0])[1]
+    return best_fallback[1]
 
 
-def approach_step(robot_xy, car_xy, holding, stop_distance_m, resume_margin_m):
+def approach_step(robot_xy, car_xy, holding, stop_distance_m, resume_margin_m,
+                  obstacles=None, obstacle_clearance_m=0.65):
     """접근 한 단계 판단 → (holding, goal). goal 이 None 이면 목표를 보내지 않는다.
 
     - RC카와 stop_distance_m 안이면 멈춰 기다린다 (holding=True).
@@ -69,7 +93,7 @@ def approach_step(robot_xy, car_xy, holding, stop_distance_m, resume_margin_m):
     distance = math.dist(robot_xy, car_xy)
     if distance <= stop_distance_m + (resume_margin_m if holding else 0.0):
         return True, None
-    return False, approach_pose(robot_xy, car_xy, stop_distance_m)
+    return False, approach_pose(robot_xy, car_xy, stop_distance_m, obstacles, obstacle_clearance_m)
 
 
 def goal_changed(goal, last_goal, min_change_m):

@@ -84,6 +84,8 @@ class RcFollower(Node):
         self.depth_offset_m = param('depth_offset_m', 0.097)
         self.search_spin_rad = param('search_spin_rad', 6.28)
         self.search_time_sec = param('search_time_sec', 20.0)
+        self.dummy_ttl_sec = param('dummy_ttl_sec', 3.0)
+        self.dummy_clearance_m = param('dummy_clearance_m', 0.65)
         self.show_window = param('show_window', True)
 
         self.navigator = TurtleBot4Navigator()
@@ -94,6 +96,7 @@ class RcFollower(Node):
         self.frame = None      # (rgb, depth_m, depth frame_id, 받은 시각 s)
         self.webcam = None     # ((x, y), 받은 시각 s)  웹캠이 본 RC카
         self.oakd = None       # ((x, y), 받은 시각 s)  OAK-D가 본 RC카
+        self.dummies = []      # [(x, y, 받은 시각 s)]  웹캠이 본 더미 장애물
         self.last_oakd_px = None  # (박스 중심 x, 이미지 가로폭, 받은 시각 s)
         self.view = None       # 화면에 띄울 영상
         self.holding = False   # RC카 가까이에서 멈춰 기다리는 중
@@ -103,6 +106,7 @@ class RcFollower(Node):
         self.search_state = None  # 2차 탐색 단계 (helpers.search_step). None = 탐색 중 아님
 
         self.create_subscription(TargetMap, param('webcam_topic', '/rc_car/global_goal'), self.on_target, 10)
+        self.create_subscription(PointStamped, param('dummy_topic', '/rc_vision/dummy_point'), self.on_dummy, 20)
         self.create_subscription(CameraInfo, param('camera_info_topic', 'oakd/rgb/camera_info'),
                                  self.on_info, qos_profile_sensor_data)
         # 실제 로봇은 raw 가 Wi-Fi 로 밀려서(12-23) compressed, 가상(Gazebo 다리)은 compressed 가 없어서 raw
@@ -136,6 +140,23 @@ class RcFollower(Node):
                                    throttle_duration_sec=5.0)
             return
         self.webcam = ((msg.position.x, msg.position.y), self.now_sec())
+
+    def on_dummy(self, msg):
+        if msg.header.frame_id != self.map_frame:
+            return
+        x, y = float(msg.point.x), float(msg.point.y)
+        if not (math.isfinite(x) and math.isfinite(y)):
+            return
+        now = self.now_sec()
+        for i, (ox, oy, _) in enumerate(self.dummies):
+            if math.hypot(x - ox, y - oy) < 0.15:
+                self.dummies[i] = (x, y, now)
+                return
+        self.dummies.append((x, y, now))
+
+    def active_dummies(self, now_sec):
+        self.dummies = [(x, y, t) for x, y, t in self.dummies if now_sec - t <= self.dummy_ttl_sec]
+        return [(x, y) for x, y, _ in self.dummies]
 
     def on_info(self, msg):
         if self.k is None:
@@ -277,7 +298,9 @@ class RcFollower(Node):
         robot = self.robot_xy()
         if robot is None:
             return
-        holding, goal = approach_step(robot, car, self.holding, self.stop_distance_m, self.resume_margin_m)
+        dummies = self.active_dummies(now_sec)
+        holding, goal = approach_step(robot, car, self.holding, self.stop_distance_m, self.resume_margin_m,
+                                      obstacles=dummies, obstacle_clearance_m=self.dummy_clearance_m)
         if holding and not self.holding:
             self.cancel_goal(f'RC카와 {self.stop_distance_m} m 안이라 멈춥니다')
         elif self.holding and not holding:
@@ -311,7 +334,9 @@ class RcFollower(Node):
         action, self.search_state = search_step(self.search_state, self.navigator.isTaskComplete(), far)
         if action == 'goto':
             self.get_logger().info(f'마지막으로 본 곳 ({last_xy[0]:.2f}, {last_xy[1]:.2f}) 앞으로 갑니다')
-            goal = approach_pose(robot, last_xy, self.stop_distance_m)
+            goal = approach_pose(robot, last_xy, self.stop_distance_m,
+                                 obstacles=self.active_dummies(self.now_sec()),
+                                 obstacle_clearance_m=self.dummy_clearance_m)
             self.navigator.goToPose(self.navigator.getPoseStamped(goal[:2], math.degrees(goal[2])))
         elif action == 'spin':
             use_px = (self.last_oakd_px is not None
