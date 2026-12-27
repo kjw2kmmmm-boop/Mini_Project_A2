@@ -21,7 +21,7 @@ ROKEY 협동4 · 개선 브랜치 `feat/v3-following-enhancement` · ROS 2 Jazzy
 
 ![V3 실제 ROS 2 통신](docs/images/V3_ROS_Communication.png)
 
-> 위 기존 구조도는 이전 통합 버전의 기록이며, 현재 출발/좌표 토픽은 아래 본문과 [인터페이스](docs/INTERFACES.md)가 우선합니다.
+> 구조도 및 통합 플로우 차트는 `feat/v3-following-enhancement`의 061682d 기준으로 업데이트했습니다. 실제 ROS 통신과 안전 상태는 현장에서 확인해야 합니다.
 
 실기 V3의 관제 기능은 `rc_mini_v3`의 `rc_follower` 노드가 수행합니다.
 외부 USB 웹캠은 `/rc_vision/rc_car_point` (`geometry_msgs/msg/PointStamped`)로 지도 위치를 보내고, 팀 ROI 노드는 `/rc_event/started` (String)로 출발 신호를 보냅니다.
