@@ -10,7 +10,7 @@ ROKEY 협동4 · 통합 실행 기준 `kim_integrated_ws` · ROS 2 Jazzy / Ubunt
 
 ## 1. 실제 V3 시스템 구조
 
-![V3 실기 시스템 아키텍처](docs/images/v3_system_architecture.svg)
+![V3 실기 시스템 아키텍처](docs/images/V3_System_Architecture.png)
 
 | 위치 | 기능 |
 |---|---|
@@ -19,7 +19,7 @@ ROKEY 협동4 · 통합 실행 기준 `kim_integrated_ws` · ROS 2 Jazzy / Ubunt
 | TurtleBot4 /robot2 | OAK-D RGB-D, LiDAR, odom, TF, 도킹 및 Create 3 구동 |
 | ROS 2 | Domain 2, Fast DDS, Discovery Server ID 2/UDP 11811, 저장 지도 robot2_map_v2 |
 
-![V3 실제 ROS 2 통신](docs/images/v3_ros_communication.svg)
+![V3 실제 ROS 2 통신](docs/images/V3_ROS_Communication.png)
 
 실기 V3의 관제 기능은 `rc_mini_v3`의 `rc_follower` 노드가 수행합니다.
 외부 USB 웹캠은 `/rc_car/global_goal` (`rc_interfaces/msg/TargetMap`)로 지도 위치를 보내고,
@@ -29,7 +29,7 @@ OAK-D 결과는 follower 내부에서 계산합니다. Follower는 TurtleBot4Nav
 
 ## 2. 시나리오
 
-![V3 실행 흐름](docs/images/v3_mission_flow.svg)
+![V3 실행 흐름](docs/images/V3_Unified_Flow.png)
 
 - 도크에서 웹캠의 승인된 유효 map 좌표를 기다리고, 수신 후 undock.
 - AMCL 초기 위치와 Nav2 준비를 확인하고 작업자 Enter 후 1차 접근.
