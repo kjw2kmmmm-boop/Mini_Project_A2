@@ -45,7 +45,7 @@ def inside(path, directory):
         raise ValueError(f"Outside current workspace install: {path}")
 
 
-def check():
+def check(mode="local"):
     # Avoid using a realpath comparison on Python executables: venv/python3 may
     # symlink the system binary but loads different Python modules.
     import cv2
@@ -55,16 +55,19 @@ def check():
     import rclpy  # noqa: F401
     from cv_bridge import CvBridge
     from rc_interfaces.msg import TargetMap  # noqa: F401
-    from turtlebot4_navigation.turtlebot4_navigator import TurtleBot4Navigator  # noqa: F401
+    if mode != "webcam":
+        from turtlebot4_navigation.turtlebot4_navigator import TurtleBot4Navigator  # noqa: F401
     CvBridge().cv2_to_imgmsg(numpy.zeros((2, 2, 3), dtype=numpy.uint8), encoding="bgr8")
     print(f"Python={sys.executable}; prefix={sys.prefix}; version={sys.version.split()[0]}")
     print(f"numpy={numpy.__version__}; OpenCV={cv2.__version__}; torch={torch.__version__}; "
           f"ultralytics={ultralytics.__version__}; CUDA_available={torch.cuda.is_available()}")
     print("PASS: selected Python ROS/IDL/CvBridge/YOLO imports (no inference or GUI test)")
-    for pkg, executable, module in (
-        ("rc_vision", "webcam_yolo_node", "webcam_yolo_node"),
-        ("rc_mini_v3", "rc_follower", "rc_follower_node"),
-    ):
+    entries = []
+    if mode != "external":
+        entries.append(("rc_vision", "webcam_yolo_node", "webcam_yolo_node"))
+    if mode != "webcam":
+        entries.append(("rc_mini_v3", "rc_follower", "rc_follower_node"))
+    for pkg, executable, module in entries:
         entry = prefix(pkg) / "lib" / pkg / executable
         inside(entry, ROOT / "install")
         interpreter = interpreter_for(entry)
@@ -83,27 +86,43 @@ def check():
         if digest(installed) != digest(source):
             raise ValueError(f"Installed {module} differs from source; rebuild before running.")
         print(f"PASS: installed {module} matches source")
-    # Launch-only helper is used by the same installed Follower executable.
-    helper = importlib.util.find_spec('rc_mini_v3.auto_readiness')
-    if not helper or not helper.origin:
-        raise ValueError('Missing installed auto_readiness; rebuild rc_mini_v3')
-    installed = Path(helper.origin)
-    inside(installed, ROOT / 'install')
-    if digest(installed) != digest(ROOT / 'src/rc_mini_v3/rc_mini_v3/auto_readiness.py'):
-        raise ValueError('Installed auto_readiness differs from source')
-    models = [
-        ROOT / "models/best.pt",
-        ROOT / "src/rc_vision/weights/webcam/yolo8n_best.pt",
-    ]
+    if mode != "webcam":
+        helper = importlib.util.find_spec('rc_mini_v3.auto_readiness')
+        if not helper or not helper.origin:
+            raise ValueError('Missing installed auto_readiness; rebuild rc_mini_v3')
+        installed = Path(helper.origin)
+        inside(installed, ROOT / 'install')
+        if digest(installed) != digest(ROOT / 'src/rc_mini_v3/rc_mini_v3/auto_readiness.py'):
+            raise ValueError('Installed auto_readiness differs from source')
+    models = []
+    if mode != "webcam":
+        models.append(ROOT / "models/best.pt")
+    if mode != "external":
+        models.append(ROOT / "src/rc_vision/weights/webcam/yolo8n_best.pt")
     for model in models:
-        if model.stat().st_size == 0:
-            raise ValueError(f"Empty model: {model}")
-        if model.stat().st_size < 1024 and model.read_bytes().startswith(b"version https://git-lfs"):
-            raise ValueError(f"Model is a Git LFS pointer: {model}")
+        if model.stat().st_size == 0 or (model.stat().st_size < 1024 and model.read_bytes().startswith(b"version https://git-lfs")):
+            raise ValueError(f"Empty model or Git LFS pointer: {model}")
         print(f"PASS: {model.name} SHA256={digest(model)}")
-    installed_model = prefix("rc_vision", share=True) / "weights/webcam/yolo8n_best.pt"
-    if digest(installed_model) != digest(models[1]):
-        raise ValueError("Installed webcam model differs from source")
+    graph = importlib.util.find_spec("rc_vision.webcam_graph")
+    if not graph or not graph.origin:
+        raise ValueError("Missing installed webcam_graph; rebuild rc_vision")
+    inside(Path(graph.origin), ROOT / "install")
+    if digest(Path(graph.origin)) != digest(ROOT / "src/rc_vision/rc_vision/webcam_graph.py"):
+        raise ValueError("Installed webcam_graph differs from source")
+    if mode != "external":
+        installed_model = prefix("rc_vision", share=True) / "weights/webcam/yolo8n_best.pt"
+        if digest(installed_model) != digest(ROOT / "src/rc_vision/weights/webcam/yolo8n_best.pt"):
+            raise ValueError("Installed webcam model differs from source")
+        installed_config = prefix("rc_vision", share=True) / "config/webcam_params.yaml"
+        if digest(installed_config) != digest(ROOT / "src/rc_vision/config/webcam_params.yaml"):
+            raise ValueError("Installed webcam parameters differ from source")
+        for module in ("webcam_map_contract", "coordinate_transform", "team_detection"):
+            spec = importlib.util.find_spec(f"rc_vision.{module}")
+            if not spec or not spec.origin:
+                raise ValueError(f"Missing installed {module}")
+            inside(Path(spec.origin), ROOT / "install")
+            if digest(Path(spec.origin)) != digest(ROOT / f"src/rc_vision/rc_vision/{module}.py"):
+                raise ValueError(f"Installed {module} differs from source")
     source_maps = ROOT / "src/rc_navigation/maps"
     installed_maps = prefix("rc_navigation", share=True) / "maps"
     for name in ("robot2_map_v2.yaml", "robot2_map_v2.pgm", "robot2_map_v2.sha256"):
@@ -114,8 +133,8 @@ def check():
         if name not in {"robot2_map_v2.yaml", "robot2_map_v2.pgm"} or digest(source_maps / name) != expected:
             raise ValueError(f"Map checksum mismatch: {name}")
     print("PASS: installed/source default map bytes match")
-    for filename in ("src/rc_mini_v3/config/rc_follower.yaml",
-                     "src/rc_vision/config/webcam_params.yaml"):
+    for filename in (["src/rc_vision/config/webcam_params.yaml"] if mode == "webcam" else
+                     ["src/rc_mini_v3/config/rc_follower.yaml", "src/rc_vision/config/webcam_params.yaml"]):
         print(f"Config {filename} SHA256={digest(ROOT / filename)}")
 
 
@@ -139,12 +158,12 @@ def check_calibration():
 
 
 def main():
-    if len(sys.argv) != 2 or sys.argv[1] not in ("local", "real"):
-        print("Use scripts/integrated_preflight.sh local|real", file=sys.stderr)
+    if len(sys.argv) != 2 or sys.argv[1] not in ("local", "real", "external", "webcam"):
+        print("Use integrated_runtime_check.py local|real|external|webcam", file=sys.stderr)
         return 2
     try:
-        check()
-        if sys.argv[1] == "real":
+        check(sys.argv[1])
+        if sys.argv[1] in ("real", "webcam"):
             check_calibration()
     except Exception as exc:
         print(f"FAIL: {type(exc).__name__}: {exc}", file=sys.stderr)

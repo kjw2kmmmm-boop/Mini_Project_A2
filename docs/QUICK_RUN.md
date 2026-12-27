@@ -35,6 +35,19 @@ ros2 launch rc_bringup system.launch.py authorize_motion:=true rviz:=false
 
 authorize_motion이 없으면 노드 시작 전에 거부한다. 이는 단계 승인 팝업이 아니라 한 번의 명시적 실기 시작 요청이다.
 
+## 웹캠 실행 위치 선택
+
+기본 local 모드는 기존 명령 그대로다. external 선택 시에는 웹캠이 연결된 팀원 PC에서
+`bash scripts/run_webcam.sh`를 먼저 실행하고 관제 PC에서 다음을 실행한다.
+
+```bash
+bash scripts/run_real_scenario.sh webcam_source:=external authorize_motion:=true
+```
+
+관제 PC는 로컬 카메라/교정 변수가 불필요하며 외부 TargetMap 발행자 하나를 확인한다.
+실제 좌표 및 시간 검증과 기존 준비 조건은 유지한다.
+팀원 PC의 최소 빌드 및 최신 교정 가져오기: [분산 실행](DISTRIBUTED_WEBCAM.md).
+
 ## 자동 실행 조건
 
 | 단계 | 자동 조건 |

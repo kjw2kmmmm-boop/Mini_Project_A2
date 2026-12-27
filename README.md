@@ -14,7 +14,8 @@ ROKEY 협동4 · 통합 실행 기준 `kim_integrated_ws` · ROS 2 Jazzy / Ubunt
 
 | 위치 | 기능 |
 |---|---|
-| USER PC (GPU 권장) | USB 웹캠 YOLO / map 변환, V3 OAK-D RGB-D 추론 및 추종 판단, AMCL, Nav2, RViz |
+| USER PC (GPU 권장) | V3 OAK-D RGB-D 추론 및 추종 판단, AMCL, Nav2, RViz; local 선택 시 USB 웹캠도 실행 |
+| 팀원 PC (external 선택) | USB 웹캠 YOLO / map 변환, TargetMap 전송 |
 | TurtleBot4 /robot2 | OAK-D RGB-D, LiDAR, odom, TF, 도킹 및 Create 3 구동 |
 | ROS 2 | Domain 2, Fast DDS, Discovery Server ID 2/UDP 11811, 저장 지도 robot2_map_v2 |
 
@@ -84,6 +85,12 @@ bash scripts/run_real_scenario.sh authorize_motion:=true
 기존 순서를 유지하며 도크·유효 웹캠 좌표, undock 결과, Nav2·AMCL·TF·센서·속도 경로 준비 상태를 자동 확인한다.
 정상 복귀·도킹은 `/robot2/rc_follower/finish` 서비스로 요청한다. Launch Ctrl+C는 비상정지가 아니다.
 [간편 실행 및 종료 방법](docs/QUICK_RUN.md).
+
+### 웹캠 실행 위치 선택
+
+- `webcam_source:=local` (기본): 위 기존 방식과 동일.
+- `webcam_source:=external`: 팀원 PC에서 `bash scripts/run_webcam.sh` 실행 후 관제 PC에서 `bash scripts/run_real_scenario.sh webcam_source:=external authorize_motion:=true`.
+- 최신 팀 NPY → 승인 JSON 교정 변환, 팀원 PC 최소 빌드, 외부 토픽 검증: [웹캠 분산 실행](docs/DISTRIBUTED_WEBCAM.md).
 
 ### 방법 B — 기존 터미널별 실행
 

@@ -1,0 +1,100 @@
+"""Offline tests: no camera, ROS network or motion."""
+from pathlib import Path
+from types import SimpleNamespace
+import sys
+import os
+import re
+import shutil
+import unittest
+from unittest.mock import Mock, patch
+from test_launch_scenario import extracted
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT / "src/rc_vision"), str(ROOT / "scripts")]
+from rc_vision.webcam_graph import validate_publishers, TYPE
+from rc_vision.team_detection import ranked_indices, claim_kind
+from import_team_calibration import recover_pixels
+from rc_vision.coordinate_transform import pixel_to_map
+
+
+def endpoint(type_=TYPE, reliability="RELIABLE", durability="VOLATILE"):
+    return SimpleNamespace(topic_type=type_, qos_profile=SimpleNamespace(
+        reliability=SimpleNamespace(name=reliability), durability=SimpleNamespace(name=durability)))
+
+
+class SplitTests(unittest.TestCase):
+    def test_local_no_publisher(self):
+        validate_publishers([], "local")
+        with self.assertRaises(RuntimeError):
+            validate_publishers([endpoint()], "local")
+
+    def test_external_exact_compatible_publisher(self):
+        validate_publishers([endpoint()], "external")
+        for endpoints in [[], [endpoint(), endpoint()], [endpoint("std_msgs/msg/String")],
+                          [endpoint(reliability="BEST_EFFORT")], [endpoint(durability="TRANSIENT_LOCAL")]]:
+            with self.assertRaises(RuntimeError):
+                validate_publishers(endpoints, "external")
+
+    def test_team_diagnostics_selection(self):
+        self.assertEqual(ranked_indices([.81, float("nan"), .99, .9]), [2, 3, 0])
+        picked = set()
+        self.assertTrue(claim_kind("rc", picked))
+        self.assertFalse(claim_kind("rc", picked))
+        self.assertTrue(claim_kind("dummy", picked))
+        self.assertFalse(claim_kind("unknown", picked))
+
+    def test_inverse_projection(self):
+        h = ((.01, 0, 4), (0, .01, -2), (0, 0, 1))
+        world = [(4.1,-1.9), (5.1,-1.9), (5.1,-.9), (4.1,-.9)]
+        for pixel, expected in zip(recover_pixels(h, world), world):
+            actual = pixel_to_map(*pixel, h)
+            for v, e in zip(actual, expected):
+                self.assertAlmostEqual(v, e)
+
+    def test_setup_external_skips_camera_variables_and_node(self):
+        path = ROOT / 'src/rc_bringup/launch/system.launch.py'
+        for source in ('local', 'external'):
+            def configuration(name):
+                return SimpleNamespace(perform=lambda ctx: {
+                    'authorize_motion': 'true', 'webcam_source': source, 'rviz': 'false'
+                }[name])
+            env = {
+                'ROS_DISTRO': 'jazzy', 'ROS_DOMAIN_ID': '2',
+                'RMW_IMPLEMENTATION': 'rmw_fastrtps_cpp', 'ROBOT_NS': '/robot2',
+                'MAP_ID': 'robot2_map_v2', 'USE_SIM_TIME': 'false',
+                'ROS_DISCOVERY_SERVER': ';;robot:11811;', 'DISPLAY': ':0',
+                'MAP_PATH': str(ROOT / 'install/rc_navigation/share/rc_navigation/maps/robot2_map_v2.yaml'),
+            }
+            if source == 'local':
+                env.update(CAMERA_ID='4', CALIBRATION_FILE='/tmp/candidate.json', CALIBRATION_SHA256='a'*64)
+            commands = Mock()
+            commands.check_output.return_value = ('/robot2/create3_repub\n/rc_vision_node\n'
+                                                    if source == 'external' else '/robot2/create3_repub\n')
+            node = Mock(side_effect=lambda **kwargs: SimpleNamespace(**kwargs))
+            namespace = dict(os=os, Path=Path, re=re, shutil=shutil, subprocess=commands,
+                             LaunchConfiguration=configuration,
+                             get_package_share_directory=lambda pkg: str(ROOT / f'install/{pkg}/share/{pkg}'),
+                             Node=node, Nav2Release=Mock())
+            for name in ('GroupAction', 'IncludeLaunchDescription', 'PythonLaunchDescriptionSource',
+                         'LogInfo', 'RegisterEventHandler', 'OnProcessExit', 'OnProcessIO', 'EmitEvent', 'Shutdown'):
+                namespace[name] = Mock()
+            setup = extracted(path, {'setup'}, namespace)['setup']
+            with patch.dict(os.environ, env, clear=True):
+                setup(SimpleNamespace())
+            executables = [call.kwargs['executable'] for call in node.call_args_list]
+            self.assertEqual(executables, ['webcam_yolo_node', 'rc_follower'] if source == 'local' else ['rc_follower'])
+            self.assertIn('real' if source == 'local' else 'external', commands.run.call_args_list[0].args[0])
+            self.assertEqual(commands.run.call_args_list[1].args[0][-1], source)
+
+    def test_launch_wiring(self):
+        launch = (ROOT / "src/rc_bringup/launch/system.launch.py").read_text()
+        self.assertIn("default_value='local', choices=['local', 'external']", launch)
+        self.assertIn("'real' if local_webcam else 'external'", launch)
+        self.assertIn("if local_webcam else None", launch)
+        self.assertIn("actions + [follower]", launch)
+        standalone = (ROOT / "src/rc_vision/launch/webcam.launch.py").read_text()
+        self.assertIn("executable='webcam_yolo_node'", standalone)
+        self.assertNotIn("rc_follower", standalone)
+
+
+if __name__ == "__main__":
+    unittest.main()
