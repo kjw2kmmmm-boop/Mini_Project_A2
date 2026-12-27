@@ -15,7 +15,7 @@
 1. `bash scripts/mission.sh real check`
 2. `bash scripts/mission.sh real localization`
 3. `bash scripts/mission.sh real rviz`
-4. 팀 웹캠 PC의 좌표와 ROI 노드를 실행 (local이면 승인 교정 후 `bash scripts/mission.sh real webcam` + 별도 ROI 노드).
+4. 팀 웹캠 PC의 좌표와 ROI 노드를 사전에 실행 (메인 PC 웹캠 실행 없음).
 5. `bash scripts/mission.sh real dummy`
 6. `bash scripts/mission.sh real follower` (도크/현장 안전 확인 YES, 이벤트 대기)
 7. [3/4] 로그 이후 `bash scripts/mission.sh real nav2` (YES, vendor autostart)

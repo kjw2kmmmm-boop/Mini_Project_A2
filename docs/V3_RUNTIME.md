@@ -7,10 +7,10 @@
 
 | 기능 | 구현/설정 | 실행 위치 |
 |---|---|---|
-| 고정 USB 웹캠 | `rc_vision/webcam_yolo_node.py`, `webcam_params.yaml` | PC |
-| 웹캠 교정 | `rc_vision/webcam_map_contract.py`, 승인 JSON | PC |
-| 근거리 RGB-D, 목표 우선순위, 추종/탐색 | `rc_mini_v3/rc_follower_node.py`, `helpers.py`, `rc_follower.yaml` | PC |
-| 지도/AMCL/Nav2/RViz | `turtlebot4_navigation`, `turtlebot4_viz` 원본 launch 및 config | PC |
+| 고정 USB 웹캠 | `rc_vision/webcam_yolo_node.py`, `webcam_params.yaml` (참고 어댑터) | 팀원 웹캠 PC |
+| 웹캠 교정 | `rc_vision/webcam_map_contract.py`, 승인 JSON | 팀원 웹캠 PC |
+| 근거리 RGB-D, 목표 우선순위, 추종/탐색 | `rc_mini_v3/rc_follower_node.py`, `helpers.py`, `rc_follower.yaml` | 메인 PC |
+| 지도/AMCL/Nav2/RViz | `turtlebot4_navigation`, `turtlebot4_viz` 원본 launch 및 config | 메인 PC |
 | 센서와 하부 제어 | TurtleBot4 Raspberry Pi/Create3, 기존 onboard launch | 로봇 |
 
 웹캠은 픽셀에서 `map` 좌표로 직접 변환한다. V3는 별도 로컬 XY 인터페이스 없이 같은 map 좌표를 받는다.
@@ -25,7 +25,7 @@ V3의 `rc_follower`가 이동 판단 및 표준 ROS Action을 담당한다.
 |---|---|---|
 | `/rc_vision/rc_car_point` | geometry_msgs/msg/PointStamped | 웹캠 → follower; frame_id=map, point.x/y (m), 신선한 stamp |
 | `/rc_event/started` | std_msgs/msg/String | 팀 ROI 발행자 → follower; start 이벤트 필수, RELIABLE/TRANSIENT_LOCAL |
-| `/rc_car/global_goal` | rc_interfaces/msg/TargetMap | 기존 로컬 웹캠 진단 출력; follower 구독 없음 |
+| `/rc_car/global_goal` | rc_interfaces/msg/TargetMap | 팀원 웹캠의 레거시 진단 출력; follower 구독 없음 |
 | `/rc_vision/dummy_point`, `/rc_vision/target_point` | geometry_msgs/msg/PointStamped | 웹캠 → 진단 및 더미 회피 (dummy_point); map, m |
 | `/robot2/oakd/rgb/image_raw/compressed` | sensor_msgs/msg/CompressedImage | 로봇 → follower; 원본 compressed RGB |
 | `/robot2/oakd/stereo/image_raw` | sensor_msgs/msg/Image | 로봇 → follower; 원본 실기 16UC1 mm |
@@ -38,8 +38,8 @@ V3의 `rc_follower`가 이동 판단 및 표준 ROS Action을 담당한다.
 | `/robot2/cmd_vel_nav` → `/robot2/cmd_vel_smoothed` → `/robot2/cmd_vel` | 원본 Nav2 설정: geometry_msgs/msg/TwistStamped | controller/behavior → velocity_smoother → collision_monitor → 로봇 bridge. 실제 토픽/타입/QoS/활성 상태 및 발행자 현장 확인 |
 | `/robot2/collision_monitor_state` | 실제 타입 현장 조회 | 원본 collision_monitor 상태 토픽 설정; 사용 가능 여부 현장 확인 |
 
-웹캠 PointStamped는 publisher depth 5 및 follower subscriber depth 10(ROS 기본 Reliable/Volatile)을 사용한다. 로컬 웹캠은 승인/단일 대상 조건을 유지한다. 외부 팀 노드의 승인/단일 대상 정책은 발행자에서 보장해야 한다.
-실기 양쪽 방식에서 출발 이벤트 전까지 undock하지 않으며, 준비 대기 120초 및 undock 상태 확인 15초를 적용한다. 팀 PointStamped에는 교정/검출 유효성 필드가 없어 외부 발행자가 승인된 단일 RC 점만 발행해야 한다. ROI String은 stamp가 없어 이전 latched start와 새 start를 식별할 수 없으므로 새 시험 전에 팀 발행자 상태를 초기화해야 한다.
+웹캠 PointStamped는 publisher depth 5 및 follower subscriber depth 10(ROS 기본 Reliable/Volatile)을 사용한다. 팀 웹캠의 승인/단일 대상 정책은 발행자에서 보장해야 한다. 메인 PC는 웹캠 패키지를 빌드하거나 실행하지 않는다.
+실기 수동/자동 실행에서 출발 이벤트 전까지 undock하지 않으며, 준비 대기 120초 및 undock 상태 확인 15초를 적용한다. 팀 PointStamped에는 교정/검출 유효성 필드가 없어 외부 발행자가 승인된 단일 RC 점만 발행해야 한다. ROI String은 stamp가 없어 이전 latched start와 새 start를 식별할 수 없으므로 새 시험 전에 팀 발행자 상태를 초기화해야 한다.
 RGB/depth는 ApproximateTimeSynchronizer(queue 10, slop 0.1 s)의 기존 흐름을 유지한다.
 센서 실제 encoding, 시간 동기, RGB-D 정합, TF, 속도 publisher 목록은 현장 확인 항목이다.
 `/rc_car/vision/oakd_target_map`, `/rc_car/vision/observe_local`, 별도 MotionPermit는 V3에서 사용하는 관측/허가 경로가 아니다.
@@ -73,7 +73,7 @@ RGB/depth는 ApproximateTimeSynchronizer(queue 10, slop 0.1 s)의 기존 흐름�
 6. Ctrl+C는 일반 종료로, 목표를 전송한 뒤에는 복귀 및 도킹을 시도한다.
    두 번째 Ctrl+C는 취소 요청이다. 독립적인 물리 정지와 동일하지 않다.
 
-V3 원본은 관측 수신 시각 기반 freshness와 최신 TF를 사용한다. 촬영 시각에 맞춘 TF 및
+웹캠은 map 좌표, 유한값, 실제 메시지 stamp와 수신 시각의 freshness를 검사한다. 원본 OAK-D 처리에는 최신 TF를 사용한다. 촬영 시각에 맞춘 TF 및
 지연/NaN 등 모든 이상 조건에 대한 안전 검증, Action 취소 후 실제 정지 확인과 독립 속도 안전 경로는
 현장 검증/별도 코드 검토가 필요한 항목이다. 원본 TurtleBot4의 navigation_launch.py/nav2.yaml에는 velocity_smoother와 collision_monitor가 포함되어 있으며 scan과 더미 PointCloud2 관측을 사용한다. Nav2 서버 목록/속도 경로는 유지하고 ryu 튜닝을 적용한다. 자동 Launch만 wrapper의 autostart 인자로 지연된 공식 Lifecycle Manager 시작을 적용한다. 해당 노드의 활성 상태와 실제 정지 효과는 현장에서 확인한다. 기존 Nav2 Costmap 경로 계획을 이용한다는 사실만으로
 낮은 RC Car 또는 모든 장애물을 감지·회피·정지한다고 보장할 수 없다.

@@ -39,8 +39,6 @@ class Nav2Release:
 def setup(context):
     if LaunchConfiguration('authorize_motion').perform(context) != 'true':
         raise RuntimeError('After on-site checks, explicitly set authorize_motion:=true; no nodes started.')
-    source = LaunchConfiguration('webcam_source').perform(context)
-    local_webcam = source == 'local'
     # This branch uses the original non-symlink workspace layout and source configs.
     share = Path(get_package_share_directory('rc_bringup')).resolve()
     root = share.parents[3]
@@ -53,7 +51,7 @@ def setup(context):
         raise RuntimeError('Use scripts/run_real_scenario.sh or source the approved real profile.')
     if not re.fullmatch(r';;[^;:]+:11811;?', os.environ.get('ROS_DISCOVERY_SERVER', '')):
         raise RuntimeError('Wrong Discovery Server profile')
-    for package in ('rc_vision', 'rc_mini_v3', 'rc_interfaces', 'rc_navigation',
+    for package in ('rc_mini_v3', 'rc_navigation',
                     'turtlebot4_navigation', 'turtlebot4_viz'):
         if not Path(get_package_share_directory(package)).resolve().is_relative_to(root / 'install'):
             raise RuntimeError(f'Wrong overlay: {package}')
@@ -63,9 +61,9 @@ def setup(context):
     if not (os.environ.get('DISPLAY') or os.environ.get('WAYLAND_DISPLAY')):
         raise RuntimeError('Original OpenCV/RViz display requires a desktop session.')
     python = shutil.which('python3')
-    print(f'AUTO PREFLIGHT: webcam_source={source}; checking installed runtime', flush=True)
+    print('AUTO PREFLIGHT: remote webcam only; checking installed main-PC runtime', flush=True)
     subprocess.run([python, str(root / 'scripts/integrated_runtime_check.py'),
-                    'real' if local_webcam else 'external'],
+                    'main'],
                    check=True, timeout=120)
     # Discovery snapshot catches common accidental duplicate launch instances.
     # This is NOT an ownership or safety guarantee; site authorization is required.
@@ -76,21 +74,13 @@ def setup(context):
     conflicts = nodes & {'/robot2/amcl', '/robot2/map_server', '/robot2/controller_server',
                          '/robot2/bt_navigator', '/robot2/collision_monitor',
                          '/robot2/rc_follower', '/robot2/dummy_costmap'}
-    if local_webcam and '/rc_vision_node' in nodes:
-        conflicts.add('/rc_vision_node')
     if conflicts:
         raise RuntimeError('Existing scenario nodes: ' + ', '.join(sorted(conflicts)))
     if '/robot2/create3_repub' not in nodes:
         raise RuntimeError('Robot bridge not discovered after 10s; check real ROS connectivity. '
                            f'Discovered nodes: {sorted(nodes)}')
     print('AUTO PREFLIGHT PASS: robot bridge discovered, checking webcam publisher', flush=True)
-    subprocess.run([python, '-m', 'rc_vision.webcam_graph', source], check=True, timeout=20)
-    if local_webcam:
-        camera = os.environ['CAMERA_ID']
-        calibration = Path(os.environ['CALIBRATION_FILE'])
-        if not calibration.is_absolute():
-            raise RuntimeError('Calibration path must be absolute')
-        approved = os.environ['CALIBRATION_SHA256']
+    subprocess.run([python, '-m', 'rc_mini_v3.remote_webcam_graph'], check=True, timeout=20)
 
     def include(package, filename, **args):
         # Scope vendor arguments to each included launch.
@@ -103,10 +93,6 @@ def setup(context):
     nav2 = include('turtlebot4_navigation', 'nav2.launch.py',
                    namespace='/robot2', use_sim_time='false', autostart='false')
     rviz = include('turtlebot4_viz', 'view_navigation.launch.py', namespace='/robot2')
-    webcam = Node(package='rc_vision', executable='webcam_yolo_node', output='screen',
-                  parameters=[str(root / 'src/rc_vision/config/webcam_params.yaml'),
-                              {'camera_id': int(camera), 'calibration_file': str(calibration),
-                               'approved_calibration_sha256': approved}]) if local_webcam else None
     dummy = Node(package='rc_mini_v3', executable='dummy_costmap', namespace='/robot2',
                  output='screen')
     follower = Node(package='rc_mini_v3', executable='rc_follower', namespace='/robot2',
@@ -128,9 +114,6 @@ def setup(context):
     def follower_exit(event, _context):
         return [EmitEvent(event=Shutdown(reason=f'Follower exited ({event.returncode}); inspect robot state'))]
 
-    def webcam_exit(event, _context):
-        return [EmitEvent(event=Shutdown(reason=f'Webcam exited ({event.returncode}); inspect robot state'))]
-
     def dummy_exit(event, _context):
         return [EmitEvent(event=Shutdown(reason=f'Dummy costmap exited ({event.returncode}); inspect robot state'))]
 
@@ -144,18 +127,14 @@ def setup(context):
     ]
     if LaunchConfiguration('rviz').perform(context) == 'true':
         actions.append(rviz)
-    if local_webcam:
-        actions.insert(0, RegisterEventHandler(OnProcessExit(target_action=webcam, on_exit=webcam_exit)))
-        actions.append(webcam)
-    else:
-        actions.append(LogInfo(msg='External webcam: receiving /rc_vision/rc_car_point + /rc_event/started; no local USB node'))
+    actions.append(LogInfo(msg='Remote webcam only: /rc_vision/rc_car_point + /rc_event/started + /rc_vision/dummy_point'))
     return actions + [follower]
 
 
 def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument('authorize_motion', default_value='false', choices=['true', 'false']),
-        DeclareLaunchArgument('webcam_source', default_value='local', choices=['local', 'external']),
+        DeclareLaunchArgument('webcam_source', default_value='external', choices=['external']),
         DeclareLaunchArgument('require_start_event', default_value='true', choices=['true']),
         DeclareLaunchArgument('rviz', default_value='true', choices=['true', 'false']),
         OpaqueFunction(function=setup),

@@ -1,6 +1,6 @@
 # Mini_Project_A2 — TurtleBot4 RC Car 추종
 
-ROKEY 협동4 · 통합 실행 기준 `kim_integrated_ws` · ROS 2 Jazzy / Ubuntu 24.04
+ROKEY 협동4 · 개선 브랜치 `feat/v3-following-enhancement` · ROS 2 Jazzy / Ubuntu 24.04
 
 팀원별 웹캠, RC Follower V3, TurtleBot4 워크스페이스를 하나로 통합한 브랜치입니다.
 외부 웹캠의 지도 좌표로 1차 접근하고, OAK-D가 가까운 RC Car를 검출하면 Nav2 목표를 갱신하여 추종합니다. ryu 추종/장애물 회피 개선을 통합하되 기존 자동 실행 및 준비 상태 검증을 유지합니다. [ryu 통합 변경/재시험](docs/RYU_INTEGRATION.md).
@@ -14,8 +14,8 @@ ROKEY 협동4 · 통합 실행 기준 `kim_integrated_ws` · ROS 2 Jazzy / Ubunt
 
 | 위치 | 기능 |
 |---|---|
-| USER PC (GPU 권장) | V3 OAK-D RGB-D 추론 및 추종 판단, AMCL, Nav2, RViz; local 선택 시 USB 웹캠도 실행 |
-| 팀원 PC (external 선택) | USB 웹캠 YOLO / map 변환, PointStamped 및 ROI 출발 이벤트 전송 |
+| USER PC (GPU 권장) | V3 OAK-D RGB-D 추론 및 추종 판단, AMCL, Nav2, RViz |
+| 팀원 웹캠 PC (고정) | USB 웹캠 YOLO / map 변환, PointStamped 및 ROI 출발 이벤트 전송 |
 | TurtleBot4 /robot2 | OAK-D RGB-D, LiDAR, odom, TF, 도킹 및 Create 3 구동 |
 | ROS 2 | Domain 2, Fast DDS, Discovery Server ID 2/UDP 11811, 저장 지도 robot2_map_v2 |
 
@@ -47,9 +47,9 @@ OAK-D 결과는 follower 내부에서 계산합니다. Follower는 TurtleBot4Nav
 | 경로 | 역할 |
 |---|---|
 | [src/rc_bringup](src/rc_bringup) | V3 실기 ROS 2 Launch 통합 실행 |
-| [src/rc_vision](src/rc_vision) | 외부 웹캠, SLAM map 직접 교정, PointStamped 발행 (TargetMap 진단 유지) |
+| [src/rc_vision](src/rc_vision) | 팀 웹캠 PC용 참고 어댑터 (COLCON_IGNORE, 메인 빌드 제외) |
 | [src/rc_mini_v3](src/rc_mini_v3) | 원본 V3 follower, RGB-D 처리, 목표 갱신 및 회전 탐색 |
-| [src/rc_interfaces](src/rc_interfaces) | 공유 ROS 메시지/서비스/액션 (중복 제거한 원본 IDL) |
+| [src/rc_interfaces](src/rc_interfaces) | 레거시 호환 IDL (메인 실행 의존성 없음) |
 | [src/rc_navigation](src/rc_navigation) | 기본 지도 설치 및 공급 |
 | [src/dependencies](src/dependencies) | TurtleBot4 core/desktop/simulator, Create3 simulator 원본 패키지 |
 | [models](models) | OAK-D용 모델 (웹캠 모델 경로는 rc_vision 내부) |
@@ -67,7 +67,7 @@ ROS/다른 overlay가 미리 source되지 않은 별도 터미널에서 같은 v
 ```bash
 cd ~/ROKEY/Mini_Project_A2   # 본인의 kim_integrated_ws 체크아웃 위치
 source ~/venvs/rokey_venv/bin/activate
-bash scripts/integrated_preflight.sh local
+bash scripts/integrated_preflight.sh main
 ```
 
 추가 환경 점검은 ROS 파일 경로, console script Python, 실제 import, 설치 코드 및 모델/지도 일치성을 검사합니다.
@@ -81,31 +81,31 @@ bash scripts/run_real_scenario.sh authorize_motion:=true
 ```
 
 공식 실기 환경을 로드한 후 `ros2 launch rc_bringup system.launch.py authorize_motion:=true`를 실행한다.
-이미 환경/교정을 설정한 셸에서는 Launch 명령을 직접 실행할 수 있다.
-`rviz:=false` 옵션으로 별도 RViz를 사용할 수 있다. tmux/zenity 설치 불필요. 승인된 교정 환경변수 및 현장 확인이 선행되어야 한다.
+이미 실기 환경을 설정한 셸에서는 Launch 명령을 직접 실행할 수 있다.
+`rviz:=false` 옵션으로 별도 RViz를 사용할 수 있다. tmux/zenity 설치 불필요. 팀 웹캠 PC의 승인된 교정 및 실제 좌표 확인이 선행되어야 한다. 메인 PC에는 교정 환경변수가 필요 없다.
 
 자동 Launch는 dummy_costmap도 실행합니다. ROI 이벤트는 실기에서 필수입니다. 팀 ROI 발행자를 먼저 실행하며, 통합 웹캠 어댑터는 ROI 이벤트를 자체 생성하지 않습니다.
 기존 순서를 유지하며 도크·유효 웹캠 좌표, undock 결과, Nav2·AMCL·TF·센서·속도 경로 준비 상태를 자동 확인한다.
 정상 복귀·도킹은 `/robot2/rc_follower/finish` 서비스로 요청한다. Launch Ctrl+C는 비상정지가 아니다.
 [간편 실행, 자동 실패 조건 진단 및 종료 방법](docs/QUICK_RUN.md).
 
-### 웹캠 실행 위치 선택
+### 웹캠 실행 위치 (팀원 PC 전용)
 
-- `webcam_source:=local` (기본): 위 기존 방식과 동일.
-- `webcam_source:=external`: 팀원 PC에서 기존 WS의 웹캠 토픽 발행 또는 선택적으로 `bash scripts/run_webcam.sh` 실행 후 관제 PC에서 `bash scripts/run_real_scenario.sh webcam_source:=external authorize_motion:=true`.
-- 최신 팀 NPY → 승인 JSON 교정 변환, 팀원 PC 최소 빌드, 외부 토픽 검증: [웹캠 분산 실행](docs/DISTRIBUTED_WEBCAM.md).
+- 팀원 PC에서 기존 웹캠 WS를 실행한다. 메인 PC에서는 웹캠 노드/USB/교정 파일 및 웹캠 모델을 사용하지 않는다.
+- 메인 PC에서 `bash scripts/integrated_preflight.sh real`로 RC 좌표, ROI 이벤트, 더미 좌표 발행자 타입/QoS/중복 여부를 확인한다.
+- [팀원 웹캠 PC와 분산 실행](docs/DISTRIBUTED_WEBCAM.md).
 
 ### 방법 B — 기존 터미널별 실행
 
-터미널별 실행도 팀의 PointStamped + ROI 출발 이벤트 방식으로 통일했습니다. 외부 웹캠에서는 관제 PC의 웹캠 실행을 생략합니다.
+터미널별 실행도 팀의 PointStamped + ROI 출발 이벤트 방식으로 통일했습니다. 팀원 웹캠 PC 전용이며 메인 PC 웹캠 실행 단계는 제거했습니다.
 
 | 순서 | 명령 (독립 터미널, 같은 venv) |
 |---|---|
-| 0. 읽기 전용 | `bash scripts/mission.sh real check` / `bash scripts/integrated_preflight.sh graph` |
+| 0. 팀원 PC | 기존 웹캠 및 ROI 발행 노드 먼저 실행, 이전 start 상태 초기화 |
+| 0. 메인 PC 점검 | `bash scripts/mission.sh real check` / `bash scripts/integrated_preflight.sh real` |
 | 1. 위치 추정 | `bash scripts/mission.sh real localization` |
 | 2. RViz | `bash scripts/mission.sh real rviz` |
-| 3. 웹캠 | 승인된 환경변수 설정 후 `bash scripts/mission.sh real webcam` |
-| 3-1. 더미 | `bash scripts/mission.sh real dummy` |
+| 3. 더미 | `bash scripts/mission.sh real dummy` |
 | 4. Follower | 모든 현장 안전 조건 충족 후 `bash scripts/mission.sh real follower` |
 | 5. Nav2 | follower 로그 [3/4] 후 `bash scripts/mission.sh real nav2` (YES 확인 후 자동 준비 검사; follower Enter 없음) |
 

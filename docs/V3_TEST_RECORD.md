@@ -30,15 +30,15 @@
 별도 새 터미널에서 같은 성공 venv를 활성화한다. 기존 ROS overlay를 미리 source하지 않는다.
 
 ```bash
-bash scripts/integrated_preflight.sh local
-# 공식 real profile 및 승인 환경변수 설정 후 (구동 없음):
+bash scripts/integrated_preflight.sh main
+# 팀원 웹캠 PC 실행 후 (구동 없음):
 bash scripts/integrated_preflight.sh real
 # 조회용 ROS graph: 현재 상태에 따라 미발견 토픽이 있을 수 있음
 bash scripts/integrated_preflight.sh graph
 ```
 
-`local`: 의존성, Python 실행 환경, 설치 overlay, 모델/지도 및 source/installed 일부 파일 일치.
-`real`: 위 검사 + 원본 real profile 검증 및 웹캠 설정값과 승인 JSON의 identity/digest.
+`main`: 의존성, Python 실행 환경, 설치 overlay, 모델/지도 및 source/installed 일부 파일 일치.
+`real`: 위 검사 + 공식 real profile 및 원격 RC 좌표·ROI 이벤트·더미 좌표 발행자 타입/QoS 확인.
 `graph`: 노드/토픽/액션 목록과 주요 topic endpoint/QoS 출력. 도크 상태에서는 센서 미발행 가능.
 어느 진단도 로봇 운동이나 실제 추론을 실행하지 않으며, graph는 PASS/FAIL 안전 게이트가 아니다.
 

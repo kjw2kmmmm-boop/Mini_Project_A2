@@ -81,36 +81,35 @@
       ]
     ]
   },
-  "active_project_idl": [
-    "msg/TargetMap.msg"
-  ],
+  "active_project_idl": [],
+  "webcam_execution": "team PC only; main PC receives standard messages",
   "endpoints": [
     {
       "kind": "topic",
       "name": "/rc_car/global_goal",
       "type": "rc_interfaces/msg/TargetMap",
-      "provider": "rc_vision/webcam_yolo_node",
+      "provider": "team webcam PC (optional reference adapter)",
       "consumer": "diagnostic only; follower does not subscribe"
     },
     {
       "kind": "topic",
       "name": "/rc_vision/rc_car_point",
       "type": "geometry_msgs/msg/PointStamped",
-      "provider": "team webcam or rc_vision/webcam_yolo_node",
+      "provider": "team webcam PC",
       "consumer": "rc_mini_v3/rc_follower"
     },
     {
       "kind": "topic",
       "name": "/rc_vision/dummy_point",
       "type": "geometry_msgs/msg/PointStamped",
-      "provider": "rc_vision/webcam_yolo_node",
+      "provider": "team webcam PC (optional reference adapter)",
       "consumer": "rc_mini_v3/rc_follower + dummy_costmap"
     },
     {
       "kind": "topic",
       "name": "/rc_vision/target_point",
       "type": "geometry_msgs/msg/PointStamped",
-      "provider": "rc_vision/webcam_yolo_node",
+      "provider": "team webcam PC (optional reference adapter)",
       "consumer": "diagnostic"
     },
     {

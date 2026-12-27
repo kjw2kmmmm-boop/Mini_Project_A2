@@ -5,13 +5,13 @@
 팀 원본 지도, 모델, ROS namespace, 추종 설정 및 Nav2 서버/파라미터는 유지한다. 자동 Launch에만 Lifecycle Manager의 지연 시작을 적용한다.
 
 ## 최초 준비
-- ROS Jazzy, 비전 venv, 승인된 교정 JSON 및 SHA256, 공식 Discovery 설정을 준비한다.
+- ROS Jazzy, 비전 venv, 공식 Discovery 설정을 준비한다.
 - 실기 전용 workspace의 non-symlink 빌드에 rc_bringup을 포함한다.
 - 원본 OpenCV/RViz 창을 위한 데스크톱 환경은 필요하다.
 - 도크/undock 직후 실제 초기 자세를 팀이 독립 확인하고 기존 rc_follower.yaml과 일치하는지 검증한다.
 - 다른 PC의 localization, Nav2, webcam, follower, teleop 제어를 중복 운용하지 않는다.
 - 현장 책임자 승인, 주변 공간, 독립 물리 정지 수단, watchdog, 단일 제어권 확인 후 명시적으로 authorize_motion을 설정한다.
-- 승인된 교정 변수를 개인 환경에 설정한다. 승인 JSON이나 해시를 자동 생성/승인하지 않는다.
+- 팀원 웹캠 PC에서 교정 및 좌표 검증을 완료한다. 메인 PC에는 USB/교정 변수가 없다.
 
 ## 실행
 
@@ -20,12 +20,11 @@
 ```bash
 cd ~/ROKEY/Mini_Project_A2
 source ~/venvs/rokey_venv/bin/activate
-# CAMERA_ID, CALIBRATION_FILE, CALIBRATION_SHA256을 승인된 실제 값으로 export
 bash scripts/run_real_scenario.sh authorize_motion:=true
 ```
 
 위 스크립트는 실기 프로필을 읽고 실제 ROS 2 Launch를 실행하며 입력을 요청하지 않는다.
-이미 해당 venv, Jazzy, 현재 workspace, 실기 프로필 및 교정 변수 설정이 끝난 셸에서는 직접 실행한다.
+이미 해당 venv, Jazzy, 현재 workspace, 실기 프로필 설정이 끝난 셸에서는 직접 실행한다.
 
 ```bash
 ros2 launch rc_bringup system.launch.py authorize_motion:=true
@@ -37,25 +36,16 @@ ros2 launch rc_bringup system.launch.py authorize_motion:=true rviz:=false
 
 authorize_motion이 없으면 노드 시작 전에 거부한다. 이는 단계 승인 팝업이 아니라 한 번의 명시적 실기 시작 요청이다.
 
-## 웹캠 실행 위치 선택
+## 웹캠 실행 위치 확정
 
-기본 local 모드는 기존 명령 그대로다. external 선택 시에는 웹캠이 연결된 팀원 PC의
-기존 WS에서 PointStamped와 ROI String 이벤트를 발행한다. 선택적으로 이 통합 WS의 `bash scripts/run_webcam.sh`를 좌표 발행용으로 실행할 수 있으나 별도 팀 ROI 발행자가 필요하다.
-관제 PC에서 다음을 실행한다.
-
-```bash
-bash scripts/run_real_scenario.sh webcam_source:=external authorize_motion:=true
-```
-
-관제 PC는 로컬 카메라/교정 변수가 불필요하며 외부 PointStamped와 ROI String 발행자가 각각 하나인지 확인한다. local 모드에서도 별도 ROI 발행자는 필수다.
-실제 좌표 및 시간 검증과 기존 준비 조건은 유지한다.
-팀원 PC의 최소 빌드 및 최신 교정 가져오기: [분산 실행](DISTRIBUTED_WEBCAM.md).
+팀원 웹캠 PC의 기존 WS에서 RC 좌표, 더미 좌표, ROI String 이벤트 노드를 먼저 실행한다. 메인 PC에서는 세 발행자의 타입/QoS 및 중복 여부를 확인하며 USB 노드를 실행하지 않는다.
+`webcam_source:=external`은 기존 명령 호환용으로만 허용된다. [분산 실행](DISTRIBUTED_WEBCAM.md).
 
 ## 자동 실행 조건
 
 | 단계 | 자동 조건 |
 |---|---|
-| preflight | 모델·설치 코드·지도·교정 해시, Discovery, 중복 graph 조회 |
+| preflight | OAK-D 모델·설치 코드·지도, Discovery, 원격 세 발행자 graph 조회 |
 | undock | 신선한 도크 상태, map/AMCL active, 유효한 최신 웹캠 map 좌표, ROI start 이벤트, RC 좌표 및 예상 초기 위치가 free cell, undock 서버, 알려진 속도 발행자 검사 |
 | Nav2 시작 | 원본 undock 액션 성공과 신선한 비도킹 상태, 초기 자세 전송 후 전용 stdout 이벤트 → Nav2 autostart=false → 모든 서버 상태 조회 응답 및 manager 응답 안정 확인 후 공식 STARTUP 1회 |
 | 추종 시작 | 원본 Nav2 lifecycle 전부 active 및 manager is_active 응답, NavigateToPose/Spin 서버, 신선한 scan/odom/RGB-D/CameraInfo, AMCL/TF, 유효 웹캠 목표 및 ROI start 이벤트, collision_monitor 속도 경로 |

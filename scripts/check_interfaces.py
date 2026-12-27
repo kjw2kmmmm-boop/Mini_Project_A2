@@ -37,13 +37,13 @@ def check():
         p = base/rel
         require(p.is_file() and idl_sections(p.read_text()) == expected, f'IDL drift: {rel}')
         require(f'"{rel}"' in cmake, f'IDL not generated: {rel}')
-    require(contract['active_project_idl'] == ['msg/TargetMap.msg'], 'Active V3 IDL drift')
+    require(contract['active_project_idl'] == [], 'Active V3 IDL drift')
     names = [e['name'] for e in contract['endpoints']]
     require(len(names) == len(set(names)), 'Duplicate endpoints')
     docs = (ROOT/'docs/INTERFACES.md').read_text()
     for e in contract['endpoints']:
         require(e['name'] in docs and e['type'] in docs, f'Missing endpoint documentation: {e["name"]}')
-    require(all(name in names for name in ('/rc_vision/rc_car_point','/rc_event/started','/robot2/navigate_to_pose')), 'Missing V3 endpoint')
+    require(all(name in names for name in ('/rc_vision/rc_car_point','/rc_event/started','/rc_vision/dummy_point','/robot2/navigate_to_pose')), 'Missing V3 endpoint')
     vision = ROOT/'src/rc_vision'
     follower = ROOT/'src/rc_mini_v3'
     for filename, expected in (
@@ -53,7 +53,7 @@ def check():
         (vision/'setup.py', ['webcam_yolo_node = rc_vision.webcam_yolo_node:main',
                              'weights/webcam/yolo8n_best.pt']),
         (follower/'setup.py', ['rc_follower = rc_mini_v3.rc_follower_node:main']),
-        (ROOT/'scripts/mission.sh', ['ros2 run rc_vision webcam_yolo_node',
+        (ROOT/'scripts/mission.sh', ['rc_mini_v3.remote_webcam_graph',
                                      'ros2 run rc_mini_v3 rc_follower',
                                      'real:localization', 'real:rviz', 'real:nav2']),
     ):
@@ -61,6 +61,7 @@ def check():
         if filename.is_file():
             for literal in expected:
                 require(literal in filename.read_text(), f'Configuration drift: {filename.name}: {literal}')
+    require((vision/'COLCON_IGNORE').exists(), 'Main workspace must ignore reference webcam package')
     for pkg in ('rc_control', 'turtlebot4_beep'):
         require(not (ROOT/'src'/pkg/'package.xml').exists(), f'Removed package active: {pkg}')
     require((ROOT/'src/rc_bringup/launch/system.launch.py').is_file(), 'V3 Launch missing')

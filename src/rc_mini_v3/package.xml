@@ -3,7 +3,7 @@
 <package format="3">
   <name>rc_mini_v3</name>
   <version>0.3.0</version>
-  <description>미니프로젝트 v3: RC Follower (웹캠 TargetMap 위치로 이동, 놓치면 회전해서 OAK-D 로 찾고 따라감)</description>
+  <description>미니프로젝트 v3: RC Follower (외부 웹캠 PointStamped 위치와 ROI 이벤트로 이동, 놓치면 회전해서 OAK-D 로 찾고 따라감)</description>
   <maintainer email="todo@todo.com">sohojin</maintainer>
   <license>MIT</license>
 
@@ -22,7 +22,6 @@
   <exec_depend>tf2_ros_py</exec_depend>
   <exec_depend>tf2_geometry_msgs</exec_depend>
   <exec_depend>turtlebot4_navigation</exec_depend>
-  <exec_depend>rc_interfaces</exec_depend>
   <exec_depend>python3-opencv</exec_depend>
   <exec_depend>python3-numpy</exec_depend>
   <!-- ultralytics 는 rokey_venv(pip)에 있음 (이 PC 확인 버전 8.4.253, rosdep 대상 아님) -->

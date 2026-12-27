@@ -2,9 +2,9 @@
 # Optional read-only diagnostic; does not alter mission.sh, config or runtime.
 set -eo pipefail
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-mode=${1:-local}
-[[ $# -le 1 && ( $mode == local || $mode == real || $mode == graph ) ]] || {
-    echo "Usage: bash scripts/integrated_preflight.sh local|real|graph" >&2; exit 2;
+mode=${1:-main}
+[[ $# -le 1 && ( $mode == main || $mode == real || $mode == graph ) ]] || {
+    echo "Usage: bash scripts/integrated_preflight.sh main|real|graph" >&2; exit 2;
 }
 fail() { echo "FAIL: $*" >&2; exit 1; }
 [[ -z ${ROS_DISTRO:-} && -z ${AMENT_PREFIX_PATH:-} && -z ${COLCON_PREFIX_PATH:-} ]] ||
@@ -13,7 +13,7 @@ fail() { echo "FAIL: $*" >&2; exit 1; }
 [[ -r "$ROOT/install/local_setup.bash" ]] || fail "Workspace not built. Follow INTEGRATION.md."
 source /opt/ros/jazzy/setup.bash
 source "$ROOT/install/local_setup.bash"
-if [[ $mode != local ]]; then
+if [[ $mode != main ]]; then
     source "$ROOT/scripts/real_robot_env.sh" || fail "Real profile rejected; use a new shell."
 fi
 if [[ $mode == graph ]]; then
@@ -33,10 +33,14 @@ if [[ $mode == graph ]]; then
     echo "Graph snapshot only; not a sensor freshness, motion-authority or safety test."
     exit 0
 fi
-for pkg in rc_mini_v3 rc_vision rc_interfaces rc_navigation turtlebot4_navigation turtlebot4_viz; do
+for pkg in rc_bringup rc_mini_v3 rc_navigation turtlebot4_navigation turtlebot4_viz; do
     share=$(ros2 pkg prefix --share "$pkg") || fail "Missing package: $pkg"
     [[ $(realpath "$share") == "$ROOT/install/"* ]] || fail "Wrong overlay: $pkg ($share)"
     echo "PASS: local package $pkg"
 done
 # Verify the Python environment actually selected by the ROS console scripts, not only PATH.
-python3 "$ROOT/scripts/integrated_runtime_check.py" "$mode"
+python3 "$ROOT/scripts/integrated_runtime_check.py" main
+
+if [[ $mode == real ]]; then
+    python3 -m rc_mini_v3.remote_webcam_graph
+fi
