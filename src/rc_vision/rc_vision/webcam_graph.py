@@ -33,7 +33,12 @@ def main():
         deadline = time.monotonic() + 5.0
         while time.monotonic() < deadline:
             rclpy.spin_once(node, timeout_sec=0.2)
-        validate_publishers(node.get_publishers_info_by_topic(TOPIC), args.source)
+        infos = node.get_publishers_info_by_topic(TOPIC)
+        print(f'AUTO PREFLIGHT: {TOPIC} publishers={len(infos)}', flush=True)
+        for info in infos:
+            print(f'  {info.node_namespace}/{info.node_name}: {info.topic_type} '
+                  f'{info.qos_profile.reliability.name}/{info.qos_profile.durability.name}', flush=True)
+        validate_publishers(infos, args.source)
         print(f'PASS: {args.source} webcam publisher graph; not a freshness or safety test')
     finally:
         node.destroy_node()

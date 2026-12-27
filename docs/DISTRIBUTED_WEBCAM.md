@@ -48,6 +48,13 @@ bash scripts/run_real_scenario.sh webcam_source:=local authorize_motion:=true
 
 ## B. 외부 웹캠 — 두 PC
 
+**기존 팀원 WS 사용 가능:** 이미 팀원 노트북의 기존 ROS 워크스페이스에서
+`/rc_car/global_goal`을 올바르게 발행하고 있다면 이 브랜치를 내려받거나
+`run_webcam.sh`로 바꿀 필요가 없다. 기존 카메라/YOLO/교정/실행 명령을 그대로 유지한다.
+같은 SLAM 지도 좌표계 및 동기화된 시스템 시간, 동일 DDS 환경과 동일 TargetMap IDL이 필요하다.
+발행 노드의 이름은 제한하지 않는다. 중복 발행은 금지한다.
+아래 통합 WS 실행은 웹캠 쪽에도 통합 소스를 사용하고 싶을 때의 선택 사항이다.
+
 팀원 PC는 동일 ROS Jazzy/venv, 공식 Discovery 서버 및 domain 2 설정을 사용한다.
 웹캠과 지도/IDL 패키지만 빌드해도 된다. 새 터미널에서:
 ```bash
@@ -87,7 +94,7 @@ bash scripts/run_real_scenario.sh webcam_source:=external authorize_motion:=true
 
 ## 기존 터미널 방식
 
-팀원 PC에서 `run_webcam.sh`를 대신 실행하고 관제 PC에서는 기존 3단계 웹캠 실행을 생략한다.
+팀원 PC에서 기존 WS의 웹캠 명령 또는 `run_webcam.sh` 중 하나만 실행하고 관제 PC에서는 기존 3단계 웹캠 실행을 생략한다.
 나머지 단계는 [기존 통합 실행](../INTEGRATION.md)과 동일하다.
 동일 토픽에 다른 웹캠/테스트 publisher를 동시에 실행하지 않는다.
 이벤트 노드 `/rc_event/started`는 현 V3의 소비 인터페이스가 아니므로 이번 통합에 추가하지 않는다.

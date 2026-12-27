@@ -17,6 +17,8 @@
 OAK-D는 bbox 중앙 깊이 중앙값, 카메라 내부 파라미터 K, TF를 사용하여 map 위치를 follower 내부에서 계산한다.
 V3의 `rc_follower`가 이동 판단 및 표준 ROS Action을 담당한다.
 
+자동 Launch의 lifecycle 시작 및 응답 유실 처리: [QUICK_RUN.md](QUICK_RUN.md). 수동 실행 방식은 그대로 유지한다.
+
 ## 실제 ROS 통신
 
 | Interface | Type | 방향 / 용도 |
@@ -70,7 +72,7 @@ RGB/depth는 ApproximateTimeSynchronizer(queue 10, slop 0.1 s)의 기존 흐름�
 
 V3 원본은 관측 수신 시각 기반 freshness와 최신 TF를 사용한다. 촬영 시각에 맞춘 TF 및
 지연/NaN 등 모든 이상 조건에 대한 안전 검증, Action 취소 후 실제 정지 확인과 독립 속도 안전 경로는
-현장 검증/별도 코드 검토가 필요한 항목이다. 원본 TurtleBot4의 navigation_launch.py/nav2.yaml에는 velocity_smoother와 collision_monitor가 포함되어 있으며 scan 기반 관측을 사용한다. 원본 launch/config는 이번에 변경하지 않는다. 해당 노드의 활성 상태와 실제 정지 효과는 현장에서 확인한다. 기존 Nav2 Costmap 경로 계획을 이용한다는 사실만으로
+현장 검증/별도 코드 검토가 필요한 항목이다. 원본 TurtleBot4의 navigation_launch.py/nav2.yaml에는 velocity_smoother와 collision_monitor가 포함되어 있으며 scan 기반 관측을 사용한다. Nav2 서버 목록과 config는 유지한다. 자동 Launch만 wrapper의 autostart 인자로 지연된 공식 Lifecycle Manager 시작을 적용한다. 해당 노드의 활성 상태와 실제 정지 효과는 현장에서 확인한다. 기존 Nav2 Costmap 경로 계획을 이용한다는 사실만으로
 낮은 RC Car 또는 모든 장애물을 감지·회피·정지한다고 보장할 수 없다.
 추가 제어 노드나 강제적인 정지 예외/timeout 완화는 이번 개선에 포함하지 않는다.
 

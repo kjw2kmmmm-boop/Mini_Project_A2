@@ -127,8 +127,9 @@ class LaunchTests(unittest.TestCase):
         cls = extracted(path, {'AutoReadiness'}, dict(time=Mock(), math=math))['AutoReadiness']
         gate = cls.__new__(cls)
         gate.node = Mock()
+        gate.nomotion_future = None
         gate.observation = Mock(return_value=object())
-        names = ('lifecycle', 'docked', 'sensor_ok', 'pose_ok', 'target', 'velocity_path')
+        names = ('lifecycle', 'nav_startup_ready', 'docked', 'sensor_ok', 'pose_ok', 'target', 'velocity_path')
         for name in names:
             setattr(gate, name, Mock(return_value=True))
         gate.node.navigator.nav_to_pose_client.server_is_ready.return_value = True
