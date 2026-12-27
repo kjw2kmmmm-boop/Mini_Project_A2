@@ -1,6 +1,6 @@
 # 통합 실행 가이드 (ROS 2 Jazzy)
 
-이 브랜치의 실제 V3 실행 절차이다. [README](README.md) 및 [V3 실기 구조](docs/V3_RUNTIME.md)를 함께 참조한다. 실기 V3에 필요한 패키지와 기존 Gazebo 의존성만 활성 빌드 대상으로 유지한다. 기존 추종 알고리즘, 설정, 모델, 지도는 수정하지 않았다. Launch 전용 자동 준비 상태 및 종료 분기를 추가했다. 실기 성공 당시 실행 명령 및 승인 캘리브레이션은 제공되지 않아 동일한 실기 동작을 보증하지 않는다.
+이 브랜치의 실제 V3 실행 절차이다. [README](README.md) 및 [V3 실기 구조](docs/V3_RUNTIME.md)를 함께 참조한다. 실기 V3에 필요한 패키지와 기존 Gazebo 의존성만 활성 빌드 대상으로 유지한다. 기존 모델, 지도 및 준비 절차를 유지하고 ryu의 추종 알고리즘과 Nav2 설정을 반영했다. [통합 상세](docs/RYU_INTEGRATION.md). Launch 전용 자동 준비 상태 및 종료 분기를 추가했다. 실기 성공 당시 실행 명령 및 승인 캘리브레이션은 제공되지 않아 동일한 실기 동작을 보증하지 않는다.
 
 ## 빌드 (Ubuntu 24.04, GPU PC 권장)
 새 터미널에서 기존 ROS overlay를 자동 source하는 설정을 피한다. 기존 rokey_venv는 Python 3.12 및 ROS cv_bridge와 호환되어야 한다. ROS Jazzy, colcon, rosdep, Gazebo Harmonic 의존성 필요.
@@ -43,7 +43,7 @@ bash scripts/integrated_preflight.sh local
 cd ~/ROKEY/Mini_Project_A2  # 실제 kim_integrated_ws 체크아웃 위치로 변경
 bash scripts/mission.sh real check
 ```
-각 터미널에서 같은 디렉터리로 이동 후 아래 순서로 실행한다.
+각 터미널에서 같은 디렉터리로 이동 후 아래 순서로 실행한다. 수동 실기 실행에서는 웹캠과 함께 별도 터미널에서 `bash scripts/mission.sh real dummy`를 실행하고 종료 시 함께 중단한다. 자동 Launch에서는 별도 명령 불필요.
 
 1. `bash scripts/mission.sh real localization`
 2. `bash scripts/mission.sh real rviz`
@@ -59,5 +59,5 @@ bash scripts/mission.sh real check
 - SOURCE_MANIFEST.csv와 VALIDATION.txt는 최초 통합 시점의 원본 기록이다. 문서/진단 개선은 별도 커밋이다. `python3 scripts/check_integrated_baseline.py`는 manifest에 기록된 src/models/reference의 원본 자산을 확인한다.
 - 실기 V3 프로젝트 패키지 5개(rc_bringup, rc_vision, rc_mini_v3, rc_interfaces, rc_navigation) 및 vendor 의존성 유지. rc_interfaces IDL은 동일하게 보존.
 - TurtleBot4 core/desktop/simulator/Create3 소스 유지. 실습, 탐색, 튜토리얼은 reference에 보존하고 COLCON_IGNORE 처리. 원본 지도 중복은 reference에 보존. 기존 build/install/log/.git 제외.
-- V3 실기 설정 및 시뮬 설정, 두 YOLO 모델, 지도 원본 그대로. 기존 미사용 패키지 및 템플릿 제외. V3는 별도 프로젝트 안전 허가 구조를 사용하지 않으므로 현장 검증 필요.
+- 두 YOLO 모델, 지도 원본은 유지. ryu 실기 추종/Nav2 설정은 현장 재검증 필요. 기존 미사용 패키지 및 템플릿 제외. V3는 별도 프로젝트 안전 허가 구조를 사용하지 않으므로 현장 검증 필요.
 - ROS 빌드, 센서, DDS, Nav2, Gazebo 및 실기 동작은 이 환경에서 미검증. 기존 V3 종료/도킹 로직의 성공 여부도 실기 확인 필요.

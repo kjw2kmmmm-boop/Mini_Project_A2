@@ -23,6 +23,7 @@ setup(
     entry_points={
         'console_scripts': [
             'rc_follower = rc_mini_v3.rc_follower_node:main',
+            'dummy_costmap = rc_mini_v3.dummy_costmap_node:main',
         ],
     },
 )

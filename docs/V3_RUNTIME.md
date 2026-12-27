@@ -24,7 +24,7 @@ V3의 `rc_follower`가 이동 판단 및 표준 ROS Action을 담당한다.
 | Interface | Type | 방향 / 용도 |
 |---|---|---|
 | `/rc_car/global_goal` | rc_interfaces/msg/TargetMap | 웹캠 → follower; detected, position_valid, frame_id=map, position.x/y (m) |
-| `/rc_vision/rc_car_point`, `/rc_vision/dummy_point`, `/rc_vision/target_point` | geometry_msgs/msg/PointStamped | 웹캠 → 진단; map, m |
+| `/rc_vision/rc_car_point`, `/rc_vision/dummy_point`, `/rc_vision/target_point` | geometry_msgs/msg/PointStamped | 웹캠 → 진단 및 더미 회피 (dummy_point); map, m |
 | `/robot2/oakd/rgb/image_raw/compressed` | sensor_msgs/msg/CompressedImage | 로봇 → follower; 원본 compressed RGB |
 | `/robot2/oakd/stereo/image_raw` | sensor_msgs/msg/Image | 로봇 → follower; 원본 실기 16UC1 mm |
 | `/robot2/oakd/rgb/camera_info` | sensor_msgs/msg/CameraInfo | 로봇 → follower; K |
@@ -41,22 +41,22 @@ RGB/depth는 ApproximateTimeSynchronizer(queue 10, slop 0.1 s)의 기존 흐름�
 센서 실제 encoding, 시간 동기, RGB-D 정합, TF, 속도 publisher 목록은 현장 확인 항목이다.
 `/rc_car/vision/oakd_target_map`, `/rc_car/vision/observe_local`, 별도 MotionPermit는 V3에서 사용하는 관측/허가 경로가 아니다.
 
-## 기본 설정 (변경하지 않음)
+## 현재 기본 설정 (ryu 적용)
 
-| 설정 | 원본 값 |
+| 설정 | 설정값 |
 |---|---|
 | 실기 Domain / namespace / map | 2 / /robot2 / robot2_map_v2 |
 | 실기 초기 pose | [0.0, 0.0] NORTH; undock 직후 실제 자세 검증 필수 |
 | OAK-D 신뢰 거리 상한 | 2.0 m |
 | 깊이 보정 | 0.832 × depth(m) + 0.097 m (원본 팀 측정 범위 유지) |
 | Depth ROI/유효 범위(보정 전) | 중앙 30%, 0.2–5 m |
-| 정지 거리 / 재개 거리 | 1.0 m / 1.3 m |
-| 목표 갱신 | 0.3 m 이상 변화 / 최소 1 s |
-| OAK-D 추론 간격 / 유효 관측 상실 | 0.5 s / 2 s |
-| 탐색 | 6.28 rad, 20 s 한도 |
+| 정지 거리 / 재개 거리 | 0.9 m / 0.9 m |
+| 목표 갱신 | 0.3 m 이상 변화 / 최소 0.5 s |
+| OAK-D 추론 간격 / 유효 관측 상실 | 0.1 s / 1.2 s |
+| 탐색 | 6.28 rad, 35 s 한도 |
 | 웹캠/OAK-D 모델 | `src/rc_vision/weights/webcam/yolo8n_best.pt` / `models/best.pt` |
 
-숫자는 원본 YAML의 값이지 이번 문서 개선에서 검증하거나 새로 결정한 값이 아니다.
+수치는 ryu의 설정을 반영했으며 실기 재검증 전이다.
 구성 및 모델 교체는 원본 성공 환경과 대조한 후 별도 PR에서 검증한다.
 
 ## 원본 실행 흐름과 한계
@@ -72,7 +72,7 @@ RGB/depth는 ApproximateTimeSynchronizer(queue 10, slop 0.1 s)의 기존 흐름�
 
 V3 원본은 관측 수신 시각 기반 freshness와 최신 TF를 사용한다. 촬영 시각에 맞춘 TF 및
 지연/NaN 등 모든 이상 조건에 대한 안전 검증, Action 취소 후 실제 정지 확인과 독립 속도 안전 경로는
-현장 검증/별도 코드 검토가 필요한 항목이다. 원본 TurtleBot4의 navigation_launch.py/nav2.yaml에는 velocity_smoother와 collision_monitor가 포함되어 있으며 scan 기반 관측을 사용한다. Nav2 서버 목록과 config는 유지한다. 자동 Launch만 wrapper의 autostart 인자로 지연된 공식 Lifecycle Manager 시작을 적용한다. 해당 노드의 활성 상태와 실제 정지 효과는 현장에서 확인한다. 기존 Nav2 Costmap 경로 계획을 이용한다는 사실만으로
+현장 검증/별도 코드 검토가 필요한 항목이다. 원본 TurtleBot4의 navigation_launch.py/nav2.yaml에는 velocity_smoother와 collision_monitor가 포함되어 있으며 scan과 더미 PointCloud2 관측을 사용한다. Nav2 서버 목록/속도 경로는 유지하고 ryu 튜닝을 적용한다. 자동 Launch만 wrapper의 autostart 인자로 지연된 공식 Lifecycle Manager 시작을 적용한다. 해당 노드의 활성 상태와 실제 정지 효과는 현장에서 확인한다. 기존 Nav2 Costmap 경로 계획을 이용한다는 사실만으로
 낮은 RC Car 또는 모든 장애물을 감지·회피·정지한다고 보장할 수 없다.
 추가 제어 노드나 강제적인 정지 예외/timeout 완화는 이번 개선에 포함하지 않는다.
 
@@ -81,3 +81,7 @@ V3 원본은 관측 수신 시각 기반 freshness와 최신 TF를 사용한다.
 - [인터페이스 요약](INTERFACES.md) 및 [JSON](contracts.json): V3 사용 인터페이스 및 호환 IDL 목록.
 - [통합 실행](../INTEGRATION.md): V3의 실제 실행 순서.
 - [시험기록](V3_TEST_RECORD.md): 실제 결과를 기록하고 다음 팀원이 재현할 때 사용.
+
+## ryu 통합
+
+[변경 범위와 현장 재시험](RYU_INTEGRATION.md).

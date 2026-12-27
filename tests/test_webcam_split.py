@@ -55,7 +55,7 @@ class SplitTests(unittest.TestCase):
         for source in ('local', 'external'):
             def configuration(name):
                 return SimpleNamespace(perform=lambda ctx: {
-                    'authorize_motion': 'true', 'webcam_source': source, 'rviz': 'false'
+                    'authorize_motion': 'true', 'webcam_source': source, 'rviz': 'false', 'require_start_event': 'false'
                 }[name])
             env = {
                 'ROS_DISTRO': 'jazzy', 'ROS_DOMAIN_ID': '2',
@@ -81,7 +81,7 @@ class SplitTests(unittest.TestCase):
             with patch.dict(os.environ, env, clear=True):
                 setup(SimpleNamespace())
             executables = [call.kwargs['executable'] for call in node.call_args_list]
-            self.assertEqual(executables, ['webcam_yolo_node', 'rc_follower'] if source == 'local' else ['rc_follower'])
+            self.assertEqual(executables, ['webcam_yolo_node', 'dummy_costmap', 'rc_follower'] if source == 'local' else ['dummy_costmap', 'rc_follower'])
             self.assertIn('real' if source == 'local' else 'external', commands.run.call_args_list[0].args[0])
             self.assertEqual(commands.run.call_args_list[1].args[0][-1], source)
 

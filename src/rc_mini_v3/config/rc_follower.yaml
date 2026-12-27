@@ -2,7 +2,9 @@
 # 노드 이름 앞의 /**/ 가 있어야 -r __ns:=/robot2 로 띄운 노드에도 적용된다 (12-24 확인)
 /**/rc_follower:
   ros__parameters:
-    webcam_topic: "/rc_car/global_goal"  # 웹캠(김건영님 rc_vision_node) TargetMap. 첫 유효 위치가 출발 신호
+    webcam_topic: "/rc_car/global_goal"  # Keep approved TargetMap interface
+    require_start_event: false  # Optional ROI signal in addition to fresh TargetMap
+    start_event_topic: "/rc_event/started"
     # OAK-D 토픽: 앞에 / 를 안 붙이면 이름공간이 붙는다 (/robot2/oakd/...). dock 중에는 발행되지 않는다
     rgb_topic: "oakd/rgb/image_raw/compressed"   # raw 는 Wi-Fi 로 밀려서(12-23) compressed 사용, 강사 코드와 같음
     rgb_compressed: true
@@ -23,23 +25,26 @@
     #   undock 직후는 [-0.4, 0.0] SOUTH 근처다. 실제 로봇은 undock 뒤 RViz 에서 위치를 보고 정한다.
     initial_pose_xy: [0.0, 0.0]
     initial_direction: "NORTH"
-    wait_enter_before_go: true         # Nav2 준비 뒤 Enter 를 눌러야 출발 (RViz 위치 확인용). 시연 때는 false
+    wait_enter_before_go: true  # Manual workflow retains RViz confirmation
 
     # 접근. 라이다가 낮은 RC카를 못 봐서 목표를 RC카 앞에 둔다.
     # 0.7 근거: RC카 반경 0.2 + 로봇 반경 0.19 + Nav2 도착 허용 오차 0.25 ≈ 0.64 m
     # TODO(현장): RC카 크기, 실제 Nav2 xy_goal_tolerance 확인
     # [12-24 수정] 0.7 → 1.0 m. 이유: 실제 주행에서 0.7 m 는 RC카와 너무 가까웠다 (현장 확인).
-    # 멈춘 뒤에는 아래 resume_margin_m 을 더한 1.3 m 보다 멀어져야 다시 따라간다
-    stop_distance_m: 1.0
-    resume_margin_m: 0.3               # 멈춘 뒤 stop_distance_m + 이만큼 멀어지면 다시 따라간다 (m)
+    # ryu tuning; verify stop/resume hysteresis on site.
+    stop_distance_m: 0.9
+    resume_margin_m: 0.0               # 멈춘 뒤 stop_distance_m + 이만큼 멀어지면 다시 따라간다 (m)
+    dummy_topic: "/rc_vision/dummy_point"
+    dummy_ttl_sec: 3.0                 # 더미 좌표 유지 시간 (s)
+    dummy_clearance_m: 0.65            # 목표점이 더미 중심에서 최소 이만큼 떨어지게 우회 (m)
     goal_update_min_m: 0.3             # 목표점이 이만큼 바뀌어야 새 목표를 보낸다 (m)
-    goal_update_period_sec: 1.0        # 목표 갱신 최소 간격 (s)
-    detect_period_sec: 0.5             # OAK-D YOLO 주기 (s). 강사 3_2_d 와 같음
-    lost_timeout_sec: 2.0              # 이 시간 넘게 위치가 없으면 놓친 것. 웹캠·OAK-D 둘 다 놓치면 2차 찾기 (s)
+    goal_update_period_sec: 0.5        # 목표 갱신 최소 간격 (s)
+    detect_period_sec: 0.1             # OAK-D YOLO 주기 (s) — 0.5 → 0.1 로 단축해 탐지 지연·빠진 방향 포착 개선
+    lost_timeout_sec: 1.2              # 이 시간 넘게 위치가 없으면 놓친 것. 웹캠·OAK-D 둘 다 놓치면 2차 찾기 (s)
 
     # 2차 찾기: 마지막으로 본 곳 앞까지 간 뒤 제자리 회전 (TurtleBot4Navigator.spin = Nav2 Spin)
     search_spin_rad: 6.28              # 한 바퀴 (rad)
-    search_time_sec: 20.0              # 회전 제한 시간 (s). TB4 nav2.yaml 회전 최대 1.0 rad/s 라 한 바퀴 약 7 s
+    search_time_sec: 35.0              # 회전 제한 시간 (s). nav2.yaml 회전 최대 0.25 rad/s 라 한 바퀴 약 26 s
 
     # depth
     roi_fraction: 0.3                  # 박스 가운데 30 % 영역의 중앙값

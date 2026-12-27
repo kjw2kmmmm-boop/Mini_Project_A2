@@ -75,7 +75,7 @@ def setup(context):
     nodes = set(graph.splitlines())
     conflicts = nodes & {'/robot2/amcl', '/robot2/map_server', '/robot2/controller_server',
                          '/robot2/bt_navigator', '/robot2/collision_monitor',
-                         '/robot2/rc_follower'}
+                         '/robot2/rc_follower', '/robot2/dummy_costmap'}
     if local_webcam and '/rc_vision_node' in nodes:
         conflicts.add('/rc_vision_node')
     if conflicts:
@@ -107,11 +107,14 @@ def setup(context):
                   parameters=[str(root / 'src/rc_vision/config/webcam_params.yaml'),
                               {'camera_id': int(camera), 'calibration_file': str(calibration),
                                'approved_calibration_sha256': approved}]) if local_webcam else None
+    dummy = Node(package='rc_mini_v3', executable='dummy_costmap', namespace='/robot2',
+                 output='screen')
     follower = Node(package='rc_mini_v3', executable='rc_follower', namespace='/robot2',
                     output='screen', remappings=[('/tf', '/robot2/tf'), ('/tf_static', '/robot2/tf_static')],
                     parameters=[str(root / 'src/rc_mini_v3/config/rc_follower.yaml'),
                                 {'model_path': str(root / 'models/best.pt'),
-                                 'launch_managed': True, 'wait_enter_before_go': False}],
+                                 'launch_managed': True, 'wait_enter_before_go': False,
+                                 'require_start_event': LaunchConfiguration('require_start_event').perform(context) == 'true'}],
                     sigterm_timeout='15', sigkill_timeout='10')
     # Only the follower's dedicated marker after confirmed undock can release Nav2.
     # ProcessIO can split lines arbitrarily; consume bytes and trigger at most once.
@@ -128,11 +131,16 @@ def setup(context):
     def webcam_exit(event, _context):
         return [EmitEvent(event=Shutdown(reason=f'Webcam exited ({event.returncode}); inspect robot state'))]
 
+    def dummy_exit(event, _context):
+        return [EmitEvent(event=Shutdown(reason=f'Dummy costmap exited ({event.returncode}); inspect robot state'))]
+
     actions = [
         LogInfo(msg='AUTO STAGE: starting Localization and Follower; Nav2 waits for confirmed undock'),
         RegisterEventHandler(OnProcessIO(target_action=follower, on_stdout=follower_stdout)),
         RegisterEventHandler(OnProcessExit(target_action=follower, on_exit=follower_exit)),
+        RegisterEventHandler(OnProcessExit(target_action=dummy, on_exit=dummy_exit)),
         localization,
+        dummy,
     ]
     if LaunchConfiguration('rviz').perform(context) == 'true':
         actions.append(rviz)
@@ -148,6 +156,7 @@ def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument('authorize_motion', default_value='false', choices=['true', 'false']),
         DeclareLaunchArgument('webcam_source', default_value='local', choices=['local', 'external']),
+        DeclareLaunchArgument('require_start_event', default_value='false', choices=['true', 'false']),
         DeclareLaunchArgument('rviz', default_value='true', choices=['true', 'false']),
         OpaqueFunction(function=setup),
     ])

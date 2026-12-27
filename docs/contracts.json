@@ -104,7 +104,7 @@
       "name": "/rc_vision/dummy_point",
       "type": "geometry_msgs/msg/PointStamped",
       "provider": "rc_vision/webcam_yolo_node",
-      "consumer": "diagnostic"
+      "consumer": "rc_mini_v3/rc_follower + dummy_costmap"
     },
     {
       "kind": "topic",
@@ -238,6 +238,25 @@
       "type": "std_srvs/srv/Trigger",
       "provider": "rc_follower (Launch mode)",
       "consumer": "operator"
+    },
+    {
+      "kind": "topic",
+      "name": "/robot2/yolo_obstacles",
+      "type": "sensor_msgs/msg/PointCloud2",
+      "provider": "rc_mini_v3/dummy_costmap",
+      "consumer": "Nav2 global/local obstacle layers"
+    },
+    {
+      "kind": "topic",
+      "name": "/rc_event/started",
+      "type": "std_msgs/msg/String",
+      "provider": "optional external ROI event publisher (not provided)",
+      "consumer": "rc_follower when require_start_event=true",
+      "qos": {
+        "reliability": "RELIABLE",
+        "durability": "TRANSIENT_LOCAL",
+        "depth": 10
+      }
     }
   ],
   "note": "Actual V3 configured endpoints; live discovery and safety require on-site verification. Shared IDL not used by V3 is kept for compatibility."

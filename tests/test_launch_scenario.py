@@ -38,7 +38,7 @@ class LaunchTests(unittest.TestCase):
         self.assertFalse(gate.feed(b'ROKEY_V3_NAV2_READY\n'))
 
     def run_fake(self, pre=True, undock_status=4, post=True, ready=True,
-                 running=True, finish=True):
+                 running=True, finish=True, require_start_event=False, started=False):
         nav = Mock()
         nav.undock_status = undock_status
         auto = Mock()
@@ -48,7 +48,7 @@ class LaunchTests(unittest.TestCase):
         auto.running_ok.return_value = running
         auto.samples = {'amcl': 'old'}
         node = SimpleNamespace(navigator=nav, auto=auto, launch_managed=True,
-                               webcam=((1., 2.), 99.), initial_xy=[0., 0.],
+                               webcam=((1., 2.), 99.), require_start_event=require_start_event, started=started, initial_xy=[0., 0.],
                                initial_direction=SimpleNamespace(name='NORTH'),
                                wait_ready=lambda pred, *args: pred(),
                                now_sec=lambda: 100., get_logger=Mock(),
@@ -71,6 +71,14 @@ class LaunchTests(unittest.TestCase):
         nav.undock.assert_not_called()
         nav.dock.assert_not_called()
         self.assertNotIn('READY', output)
+
+    def test_optional_roi_gate_cannot_bypass_readiness(self):
+        nav, _, _, _ = self.run_fake(require_start_event=True, started=False)
+        nav.undock.assert_not_called()
+        nav, _, _, _ = self.run_fake(pre=False, require_start_event=True, started=True)
+        nav.undock.assert_not_called()
+        nav, _, _, _ = self.run_fake(require_start_event=True, started=True)
+        nav.undock.assert_called_once()
 
     def test_failed_undock_no_nav2(self):
         nav, _, _, output = self.run_fake(undock_status=6)

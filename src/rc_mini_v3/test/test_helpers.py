@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from rc_mini_v3.helpers import (approach_pose, approach_step, best_box, box_depth_m, goal_changed,
-                                pixel_to_camera, search_step)
+                                pixel_to_camera, search_spin_rad, search_step)
 
 
 def _result(boxes, names):
@@ -47,6 +47,8 @@ def test_pixel_to_camera():
 def test_approach_pose_stops_in_front_and_faces_car():
     assert approach_pose((0.0, 0.0), (2.0, 0.0), 0.7) == pytest.approx((1.3, 0.0, 0.0))
     assert approach_pose((0.0, 0.0), (0.0, 3.0), 1.0) == pytest.approx((0.0, 2.0, math.pi / 2))
+    assert approach_pose((0.0, 0.0), (0.0, 3.0), 0.0)[2] == pytest.approx(math.pi / 2)
+    assert approach_pose((1.0, 1.0), (0.0, 0.0), 0.0)[2] == pytest.approx(-3 * math.pi / 4)
 
 
 def test_approach_step_stops_near_and_resumes_with_margin():
@@ -79,3 +81,26 @@ def test_search_goes_to_last_seen_then_spins_then_waits():
 
 def test_search_spins_at_once_when_already_near():
     assert search_step('start', True, False) == ('spin', 'spinning')
+
+
+def test_search_spin_rad_chooses_left_or_right():
+    assert search_spin_rad((0.0, 0.0, 0.0), (1.0, 1.0), 6.28) == pytest.approx(6.28)
+    assert search_spin_rad((0.0, 0.0, 0.0), (1.0, -1.0), 6.28) == pytest.approx(-6.28)
+    assert search_spin_rad((0.0, 0.0, 0.0), (1.0, -1.0), 6.28, last_pixel_x=100, image_width=640) == pytest.approx(6.28)
+    assert search_spin_rad((0.0, 0.0, 0.0), (1.0, 1.0), 6.28, last_pixel_x=500, image_width=640) == pytest.approx(-6.28)
+
+
+def test_approach_pose_shifts_around_blocking_dummy():
+    # 로봇 (0, 0), RC카 (2.0, 0), 더미가 정면 0.9m 지점 (1.1, 0.05)에 있을 때
+    gx, gy, yaw = approach_pose((0.0, 0.0), (2.0, 0.0), 0.9, obstacles=[(1.1, 0.05)], obstacle_clearance_m=0.65)
+    assert math.dist((gx, gy), (2.0, 0.0)) == pytest.approx(0.9)
+    assert math.dist((gx, gy), (1.1, 0.05)) >= 0.65
+    # 더미가 위(+y) 쪽에 살짝 치우쳐 있으므로 아래(-y) 쪽으로 우회해야 함
+    assert gy < 0.0
+    # 목표점에서 RC카를 바라보는 방향이어야 함
+    assert yaw == pytest.approx(math.atan2(0.0 - gy, 2.0 - gx))
+
+
+def test_all_dummy_candidates_blocked_returns_no_goal():
+    assert approach_pose((0.0, 0.0), (2.0, 0.0), 0.9,
+                         obstacles=[(2.0, 0.0)], obstacle_clearance_m=1.0) is None

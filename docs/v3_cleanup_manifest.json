@@ -37,10 +37,15 @@
     "src/rc_navigation/maps/README.md": "f84bf37e585c399c5641cba56c9ac73ef22cecc205674a90ba9a79bca9cf63d7",
     "src/rc_vision/config/webcam_params.yaml": "ed7ef85721e4a4ba0bee431aeb11f5098a5a0c0c50b548811091b5ac4986a958",
     "src/rc_vision/weights/README.md": "079ab01e9089a5cfd6765af8588f6b7c8cbc441a66c3a6a0fa424e16a5ef3b26",
-    "src/rc_bringup/launch/system.launch.py": "52886b4dfe5236e5108fc6cf3924aedc8aa517f9384050fc55f29f9756ed61a0",
-    "src/rc_mini_v3/package.xml": "f2d029724d332058149cb07f9a320b78c1a02a14ffd3c1c0f9f60ec4579b0e50",
-    "src/rc_mini_v3/rc_mini_v3/rc_follower_node.py": "2cd251f1f19b8c6b5ff0d6397e6a3d72085800be88901bc9496ca38d00c8b941",
+    "src/rc_bringup/launch/system.launch.py": "40de814419b6ed7e6f3b598b15659dccbb50a08e3866642b86289d4723929668",
+    "src/rc_mini_v3/package.xml": "24247a9ea95bdb54a628adae4591e076f031b027d3afcaf504ea9bbb3b29ffc0",
+    "src/rc_mini_v3/rc_mini_v3/rc_follower_node.py": "3ba4c1434b93beaf046c496fcf9133c3fa5023eb91a1540189df89ee62c6fe56",
     "src/rc_vision/rc_vision/webcam_yolo_node.py": "d8ba00a9c6e6a68b4160eadf4c0b97cc8cc1129cab441681ee572fcbd4511d6d",
-    "src/dependencies/turtlebot4/turtlebot4_navigation/launch/nav2.launch.py": "c7d1e39040131a2f7f1f5e2cea42fcdf42bebf08d38c207b55f2a39692ad1f15"
+    "src/dependencies/turtlebot4/turtlebot4_navigation/launch/nav2.launch.py": "c7d1e39040131a2f7f1f5e2cea42fcdf42bebf08d38c207b55f2a39692ad1f15",
+    "src/dependencies/turtlebot4/turtlebot4_navigation/config/nav2.yaml": "1c7af0b080e7888fc729aff56653a32ea636ec9d64cd6079b0f0fa461f1958b7",
+    "src/rc_mini_v3/rc_mini_v3/helpers.py": "c4d8bfcdc32fcc5ee818d33a6fadd4f5f528a773ad61c9ed44976b6984be42cc",
+    "src/rc_mini_v3/setup.py": "5be9c5d6c155ab333055d52f9ec61b1289981b0269f65268b437cb565c4c15cb",
+    "src/rc_mini_v3/test/test_helpers.py": "dacfd5ffbce89b8afe0d0c023a182b8b11d2a61a3c0a4635be60f45a0d395f05",
+    "src/rc_mini_v3/config/rc_follower.yaml": "65196c818daa6c057d298b63ee4bc286a812698c84d8c7a988cdce067b59c7fa"
   }
 }

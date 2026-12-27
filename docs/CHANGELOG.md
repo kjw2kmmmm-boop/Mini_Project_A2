@@ -71,3 +71,8 @@
 
 ## v0.1 (기존 패치)
 - 초기 5개 핵심 패키지, Message/Action, 순수 FSM, isolated fake 상태 시험.
+
+## ryu 추종/회피 기능 통합
+
+- kim_integrated_ws 실행/라이프사이클 복구 기반 유지, ryu 더미 회피/ByteTrack/정렬/재탐색/Nav2 튜닝 반영.
+- 선택적 ROI 시작 신호 및 기존 TargetMap 호환, 자동 dummy_costmap 실행. 실기 재시험 대기.

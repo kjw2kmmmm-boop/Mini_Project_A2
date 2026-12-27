@@ -8,7 +8,9 @@
 |---|---|---|
 | `/rc_car/global_goal` | `rc_interfaces/msg/TargetMap` | rc_vision/webcam_yolo_node → rc_mini_v3/rc_follower |
 | `/rc_vision/rc_car_point` | `geometry_msgs/msg/PointStamped` | rc_vision/webcam_yolo_node → diagnostic |
-| `/rc_vision/dummy_point` | `geometry_msgs/msg/PointStamped` | rc_vision/webcam_yolo_node → diagnostic |
+| `/rc_vision/dummy_point` | `geometry_msgs/msg/PointStamped` | rc_vision/webcam_yolo_node → rc_follower/dummy_costmap |
+| `/robot2/yolo_obstacles` | `sensor_msgs/msg/PointCloud2` | dummy_costmap → Nav2 global/local obstacle layers |
+| `/rc_event/started` | `std_msgs/msg/String` | optional external ROI publisher → follower (Reliable/Transient Local, enabled only with require_start_event) |
 | `/rc_vision/target_point` | `geometry_msgs/msg/PointStamped` | rc_vision/webcam_yolo_node → diagnostic |
 | `/robot2/oakd/rgb/image_raw/compressed` | `sensor_msgs/msg/CompressedImage` | TurtleBot4 → rc_follower |
 | `/robot2/oakd/stereo/image_raw` | `sensor_msgs/msg/Image` | TurtleBot4 → rc_follower |

@@ -67,6 +67,7 @@ def check(mode="local"):
         entries.append(("rc_vision", "webcam_yolo_node", "webcam_yolo_node"))
     if mode != "webcam":
         entries.append(("rc_mini_v3", "rc_follower", "rc_follower_node"))
+        entries.append(("rc_mini_v3", "dummy_costmap", "dummy_costmap_node"))
     for pkg, executable, module in entries:
         entry = prefix(pkg) / "lib" / pkg / executable
         inside(entry, ROOT / "install")

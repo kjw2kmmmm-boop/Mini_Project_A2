@@ -3,7 +3,7 @@
 ROKEY 협동4 · 통합 실행 기준 `kim_integrated_ws` · ROS 2 Jazzy / Ubuntu 24.04
 
 팀원별 웹캠, RC Follower V3, TurtleBot4 워크스페이스를 하나로 통합한 브랜치입니다.
-외부 웹캠의 지도 좌표로 1차 접근하고, OAK-D가 가까운 RC Car를 검출하면 Nav2 목표를 갱신하여 추종합니다. 기존 팀원 알고리즘과 실행 설정을 유지합니다.
+외부 웹캠의 지도 좌표로 1차 접근하고, OAK-D가 가까운 RC Car를 검출하면 Nav2 목표를 갱신하여 추종합니다. ryu 추종/장애물 회피 개선을 통합하되 기존 자동 실행 및 준비 상태 검증을 유지합니다. [ryu 통합 변경/재시험](docs/RYU_INTEGRATION.md).
 
 > **먼저 읽기:** [통합 실행 가이드](INTEGRATION.md). 실기 V3 전용 통합 구조입니다.
 > 이전 팀의 실제 구동 경로를 유지하며, 새로운 PC의 빌드·교정 및 실물 안전은 재확인해야 합니다.
@@ -34,7 +34,7 @@ OAK-D 결과는 follower 내부에서 계산합니다. Follower는 TurtleBot4Nav
 - 도크에서 웹캠의 승인된 유효 map 좌표를 기다리고, 수신 후 undock.
 - AMCL 초기 위치와 Nav2 준비를 확인하고 작업자 Enter 후 1차 접근.
 - OAK-D 2 m 이내 유효 관측을 우선하여 Nav2 목표 갱신, 상실 시 웹캠으로 복귀.
-- 근접 정지 및 재추종(기본 1.0 m / 1.3 m), 두 관측이 2초 동안 유효하지 않으면 마지막 관측점 부근에서 회전 탐색.
+- 근접 정지 및 재추종(기본 0.9 m / 0.9 m), 두 관측이 1.2초 동안 유효하지 않으면 마지막 관측점 부근에서 회전 탐색.
 - 찾으면 다시 추종하고, 찾지 못하면 정지 대기. 정상 종료는 원본 복귀/도킹 절차를 사용.
   Ctrl+C는 비상정지가 아닙니다.
 
@@ -82,6 +82,7 @@ bash scripts/run_real_scenario.sh authorize_motion:=true
 이미 환경/교정을 설정한 셸에서는 Launch 명령을 직접 실행할 수 있다.
 `rviz:=false` 옵션으로 별도 RViz를 사용할 수 있다. tmux/zenity 설치 불필요. 승인된 교정 환경변수 및 현장 확인이 선행되어야 한다.
 
+자동 Launch는 dummy_costmap도 실행합니다. ROI 이벤트를 추가로 기다리려면 `require_start_event:=true`를 지정합니다 (외부 발행자 필요).
 기존 순서를 유지하며 도크·유효 웹캠 좌표, undock 결과, Nav2·AMCL·TF·센서·속도 경로 준비 상태를 자동 확인한다.
 정상 복귀·도킹은 `/robot2/rc_follower/finish` 서비스로 요청한다. Launch Ctrl+C는 비상정지가 아니다.
 [간편 실행, 자동 실패 조건 진단 및 종료 방법](docs/QUICK_RUN.md).
@@ -120,4 +121,4 @@ PYTHONPATH="$PWD/src/rc_mini_v3${PYTHONPATH:+:$PYTHONPATH}" python3 -m pytest sr
 
 - [실기 시험 및 인계 기록](docs/V3_TEST_RECORD.md): 성공한 환경/교정/설정/시험 결과를 재현하기 위한 양식.
 - `SOURCE_MANIFEST.csv`, `VALIDATION.txt`: 최초 세 WS 통합 시점의 이력입니다. 현재의 실기 성공을 증명하지 않습니다.
-- 활성 V3 추종 알고리즘, 모델, 지도, Nav2/추종 설정과 기존 실행 스크립트는 보존합니다. Launch 모드 자동 준비 상태 확인 및 종료 경로를 추가했습니다. [정리 범위/검증](docs/V3_CLEANUP.md).
+- 모델, 지도, 기존 실행 흐름은 보존하고 ryu 추종 및 Nav2 설정을 반영합니다. Launch 모드 자동 준비 상태 확인 및 종료 경로를 추가했습니다. [정리 범위/검증](docs/V3_CLEANUP.md).
