@@ -2,7 +2,8 @@
 # 노드 이름 앞의 /**/ 가 있어야 -r __ns:=/robot2 로 띄운 노드에도 적용된다 (12-24 확인)
 /**/rc_follower:
   ros__parameters:
-    webcam_topic: "/rc_car/global_goal"  # 웹캠(김건영님 rc_vision_node) TargetMap. 첫 유효 위치가 출발 신호
+    start_event_topic: "/rc_event/started"       # 웹캠 ROI 진입 출발 이벤트 (std_msgs/String, TRANSIENT_LOCAL)
+    webcam_topic: "/rc_vision/rc_car_point"      # 웹캠 RC카 좌표 (PointStamped, map)
     # OAK-D 토픽: 앞에 / 를 안 붙이면 이름공간이 붙는다 (/robot2/oakd/...). dock 중에는 발행되지 않는다
     rgb_topic: "oakd/rgb/image_raw/compressed"   # raw 는 Wi-Fi 로 밀려서(12-23) compressed 사용, 강사 코드와 같음
     rgb_compressed: true
@@ -23,7 +24,7 @@
     #   undock 직후는 [-0.4, 0.0] SOUTH 근처다. 실제 로봇은 undock 뒤 RViz 에서 위치를 보고 정한다.
     initial_pose_xy: [0.0, 0.0]
     initial_direction: "NORTH"
-    wait_enter_before_go: true         # Nav2 준비 뒤 Enter 를 눌러야 출발 (RViz 위치 확인용). 시연 때는 false
+    wait_enter_before_go: false        # /rc_event/started 수신 시 Enter 없이 undock → Nav2 → 바로 출발
 
     # 접근. 라이다가 낮은 RC카를 못 봐서 목표를 RC카 앞에 둔다.
     # 0.7 근거: RC카 반경 0.2 + 로봇 반경 0.19 + Nav2 도착 허용 오차 0.25 ≈ 0.64 m

@@ -30,14 +30,14 @@ import numpy as np
 import rclpy
 from rclpy.executors import SingleThreadedExecutor
 from rclpy.node import Node
-from rclpy.qos import qos_profile_sensor_data
+from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy, qos_profile_sensor_data
 from rclpy.signals import SignalHandlerOptions
 from rclpy.time import Time
 from sensor_msgs.msg import CameraInfo, CompressedImage, Image
+from std_msgs.msg import String
 import tf2_geometry_msgs  # noqa: F401  tf_buffer.transform 이 PointStamped 를 다룰 수 있게 등록한다
 from tf2_ros import Buffer, TransformException, TransformListener
 from nav2_simple_commander.robot_navigator import TaskResult
-from rc_interfaces.msg import TargetMap
 from turtlebot4_navigation.turtlebot4_navigator import TurtleBot4Directions, TurtleBot4Navigator
 from ultralytics import YOLO
 
@@ -96,6 +96,7 @@ class RcFollower(Node):
         self.latest_rgb = None    # (rgb, 받은 시각 s)
         self.latest_depth = None  # (depth_m, depth frame_id, 받은 시각 s)
         self.last_overlay = None  # (box, label, 갱신 시각 s)
+        self.started = False   # /rc_event/started 출발 신호 수신 여부
         self.webcam = None     # ((x, y), 받은 시각 s)  웹캠이 본 RC카
         self.oakd = None       # ((x, y), 받은 시각 s)  OAK-D가 본 RC카
         self.dummies = []      # [(x, y, 받은 시각 s)]  웹캠이 본 더미 장애물
@@ -109,7 +110,14 @@ class RcFollower(Node):
         self.search_state = None  # 2차 탐색 단계 (helpers.search_step). None = 탐색 중 아님
         self.spin_start_sec = -math.inf  # spin 시작 시각 (도리도리 방지용)
 
-        self.create_subscription(TargetMap, param('webcam_topic', '/rc_car/global_goal'), self.on_target, 10)
+        self.start_event_topic = param('start_event_topic', '/rc_event/started')
+        event_qos = QoSProfile(
+            depth=10,
+            reliability=ReliabilityPolicy.RELIABLE,
+            durability=DurabilityPolicy.TRANSIENT_LOCAL,
+        )
+        self.create_subscription(String, self.start_event_topic, self.on_start_event, event_qos)
+        self.create_subscription(PointStamped, param('webcam_topic', '/rc_vision/rc_car_point'), self.on_target, 10)
         self.create_subscription(PointStamped, param('dummy_topic', '/rc_vision/dummy_point'), self.on_dummy, 20)
         self.create_subscription(CameraInfo, param('camera_info_topic', 'oakd/rgb/camera_info'),
                                  self.on_info, qos_profile_sensor_data)
@@ -130,19 +138,28 @@ class RcFollower(Node):
         return self.get_clock().now().nanoseconds / 1e9
 
     # ---------- 구독 콜백 ----------
-    def on_target(self, msg):
-        """웹캠 관측. detected 이고 position_valid 일 때만 RC카 위치로 쓴다.
+    def on_start_event(self, msg):
+        """웹캠 ROI 진입 출발 이벤트 (/rc_event/started, std_msgs/String)."""
+        value = msg.data.strip().lower()
+        if value in ('start', 'started', 'go', 'true', '1'):
+            if not self.started:
+                self.get_logger().info(f'웹캠 출발 신호 수신 ({self.start_event_topic}: "{msg.data}")')
+            self.started = True
+        elif value in ('stop', 'false', '0', ''):
+            self.started = False
+        else:
+            self.get_logger().info(f'웹캠 이벤트 수신 ({self.start_event_topic}: "{msg.data}")')
 
-        안 보이는 프레임(detected=false)은 저장하지 않는다. 그래서 lost_timeout_sec 동안 위치가 없으면
-        '웹캠에서 사라짐'이 된다. 한두 프레임 놓친 것으로는 탐색을 시작하지 않는다.
-        """
-        if not (msg.detected and msg.position_valid):
-            return
+    def on_target(self, msg):
+        """웹캠 관측 (/rc_vision/rc_car_point, PointStamped, map)."""
         if msg.header.frame_id != self.map_frame:
             self.get_logger().warn(f'웹캠 좌표 frame "{msg.header.frame_id}" 이 {self.map_frame} 이 아니라 버립니다',
                                    throttle_duration_sec=5.0)
             return
-        self.webcam = ((msg.position.x, msg.position.y), self.now_sec())
+        x, y = float(msg.point.x), float(msg.point.y)
+        if not (math.isfinite(x) and math.isfinite(y)):
+            return
+        self.webcam = ((x, y), self.now_sec())
 
     def on_dummy(self, msg):
         if msg.header.frame_id != self.map_frame:
@@ -189,12 +206,12 @@ class RcFollower(Node):
         if not nav.getDockedStatus():
             self.get_logger().info('dock 에 있지 않아 먼저 dock 합니다 (강사 3_1_a 와 같음)')
             nav.dock()
-        self.get_logger().info('[1/4] 웹캠에서 RC카 위치를 기다립니다 (dock 중에는 OAK-D·라이다가 꺼져 있음)')
-        while rclpy.ok() and self.webcam is None:
+        self.get_logger().info(f'[1/4] 웹캠 출발 신호({self.start_event_topic})와 RC카 위치를 기다립니다 (dock 중에는 OAK-D·라이다가 꺼져 있음)')
+        while rclpy.ok() and not (self.started and self.webcam is not None):
             time.sleep(0.1)
 
         x, y = self.webcam[0]
-        self.get_logger().info(f'[2/4] 웹캠 RC카 위치 ({x:.2f}, {y:.2f}) 받음 → undock')
+        self.get_logger().info(f'[2/4] 출발 신호 수신 + 웹캠 RC카 위치 ({x:.2f}, {y:.2f}) → undock')
         nav.undock()
         self.get_logger().info(f'[3/4] 초기 위치 {self.initial_xy} {self.initial_direction.name}'
                                ' (방향은 dock 기준) 설정, Nav2 를 기다립니다')
@@ -406,7 +423,9 @@ class RcFollower(Node):
         if pose is None:
             return
         robot = pose[:2]
-        seen = [s for s in (self.oakd, self.webcam) if s is not None]  # 웹캠 위치로 출발했으니 비지 않는다
+        seen = [s for s in (self.oakd, self.webcam) if s is not None]
+        if not seen:
+            return
         last_xy = max(seen, key=lambda s: s[1])[0]  # 가장 최근에 본 곳
         far = math.dist(robot, last_xy) > self.stop_distance_m + self.resume_margin_m
         action, self.search_state = search_step(self.search_state, self.navigator.isTaskComplete(), far)
